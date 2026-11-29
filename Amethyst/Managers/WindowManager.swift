@@ -111,8 +111,11 @@ final class WindowManager<Application: ApplicationType>: NSObject, Codable {
         installApplicationMonitor()
 
         // An app can order its window out with no notification at all, as Beeper does when its window is closed while another app is in front.
+        // During a mouse gesture it skips the read, so the change is seen on the first tick after.
         visibleWindowsTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            self?.reflowIfVisibleWindowsChanged()
+            guard let self else { return }
+            guard !self.mouseStateKeeper.state.holdsReflow(at: Date(), threshold: self.mouseStateKeeper.dragRaceThresholdSeconds) else { return }
+            self.reflowIfVisibleWindowsChanged()
         }
 
         reevaluateWindows()
