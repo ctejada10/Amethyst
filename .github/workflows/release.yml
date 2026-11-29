@@ -27,18 +27,38 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          if [[ ! "$TAG" =~ ^v[0-9A-Za-z.+-]+$ ]]; then
-            echo "::error::Tag $TAG is not a version tag such as v0.25.0-ct.1"
+          # v<upstream version>-ct.<N>: the app's version is the upstream part, its build number N, and AmethystForkTag the whole tag.
+          if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-ct\.([1-9][0-9]*)$ ]]; then
+            echo "::error::Tag $TAG is not a fork version tag such as v0.25.0-ct.1"
             exit 1
           fi
-          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          {
+            echo "VERSION=${BASH_REMATCH[1]}"
+            echo "BUILD_NUMBER=${BASH_REMATCH[2]}"
+            echo "FORK_TAG=$TAG"
+          } >> "$GITHUB_ENV"
       - name: Dependencies
         run: |
           brew bundle
       - name: Build
         run: |
           set -o pipefail && xcodebuild -workspace Amethyst.xcworkspace -scheme Amethyst -configuration Release \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$VERSION" clean build | xcbeautify
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" AMETHYST_FORK_TAG="$FORK_TAG" clean build | xcbeautify
+      - name: Check the version in Info.plist
+        run: |
+          plist="build/Build/Products/Release/Amethyst.app/Contents/Info.plist"
+          check() {
+            actual="$(/usr/libexec/PlistBuddy -c "Print :$1" "$plist")"
+            if [ "$actual" != "$2" ]; then
+              echo "::error::$1 is '$actual', not '$2'"
+              exit 1
+            fi
+            echo "$1 = $actual"
+          }
+          check CFBundleShortVersionString "$VERSION"
+          check CFBundleVersion "$BUILD_NUMBER"
+          check AmethystForkTag "$FORK_TAG"
       - name: Import the signing certificate
         env:
           MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
@@ -84,17 +104,17 @@ jobs:
       - name: Package
         run: |
           cd build/Build/Products/Release
-          ditto -c -k --sequesterRsrc --keepParent Amethyst.app "$GITHUB_WORKSPACE/Amethyst-$VERSION.zip"
+          ditto -c -k --sequesterRsrc --keepParent Amethyst.app "$GITHUB_WORKSPACE/Amethyst.zip"
           cd "$GITHUB_WORKSPACE"
-          shasum -a 256 "Amethyst-$VERSION.zip" > "Amethyst-$VERSION.zip.sha256"
-          cat "Amethyst-$VERSION.zip.sha256"
+          shasum -a 256 Amethyst.zip > Amethyst.zip.sha256
+          cat Amethyst.zip.sha256
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" "Amethyst-$VERSION.zip" "Amethyst-$VERSION.zip.sha256" \
-            -R "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes "sha256: $(cut -d ' ' -f 1 "Amethyst-$VERSION.zip.sha256")"
+          gh release create "$TAG" Amethyst.zip Amethyst.zip.sha256 \
+            -R "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes "sha256: $(cut -d ' ' -f 1 Amethyst.zip.sha256)"
       - name: Remove the signing keychain
         if: always()
         run: |
