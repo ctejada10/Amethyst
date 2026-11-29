@@ -67,6 +67,7 @@ final class WindowManager<Application: ApplicationType>: NSObject, Codable {
     private var pendingTabDetection: [Window.WindowID: Window] = [:]
     private var earlyFocusedWindows: Set<Window.WindowID> = []
     private var eventQueue: [PendingEvent] = []
+    private var visibleWindowsTimer: Timer?
 
     private lazy var mouseStateKeeper = MouseStateKeeper(delegate: self)
     private lazy var applicationEventHandler = ApplicationEventHandler(delegate: self)
@@ -109,11 +110,17 @@ final class WindowManager<Application: ApplicationType>: NSObject, Codable {
 
         installApplicationMonitor()
 
+        // An app can order its window out with no notification at all, as Beeper does when its window is closed while another app is in front.
+        visibleWindowsTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            self?.reflowIfVisibleWindowsChanged()
+        }
+
         reevaluateWindows()
         screens.updateScreens(windowManager: self)
     }
 
     deinit {
+        visibleWindowsTimer?.invalidate()
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         NotificationCenter.default.removeObserver(self)
     }
