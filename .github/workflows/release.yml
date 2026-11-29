@@ -130,7 +130,10 @@ jobs:
             while IFS= read -r -d '' nested; do
               /usr/bin/codesign --force --timestamp=none --keychain "$SIGNING_KEYCHAIN" --sign "$SIGNING_IDENTITY" "$nested"
             done
+          # An explicit requirement, so it names this certificate whether codesign would pick its leaf or root slot.
+          bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")"
           /usr/bin/codesign --force --timestamp=none --keychain "$SIGNING_KEYCHAIN" --sign "$SIGNING_IDENTITY" \
+            --requirements "=designated => identifier \"$bundle_id\" and certificate leaf = H\"$SIGNING_IDENTITY\"" \
             --entitlements "$RUNNER_TEMP/unsigned/Amethyst.entitlements" "$APP"
       - name: Verify the signature
         run: |
@@ -149,7 +152,7 @@ jobs:
           # Accessibility keeps its grant across releases only when the requirement names the certificate, not one build's cdhash.
           requirement="$(/usr/bin/codesign -dr - "$APP" 2>&1)"
           echo "$requirement"
-          if ! grep -q 'certificate leaf' <<< "$requirement" || grep -q 'cdhash' <<< "$requirement"; then
+          if ! grep -qi "certificate leaf = H\"$SIGNING_IDENTITY\"" <<< "$requirement" || grep -q 'cdhash' <<< "$requirement"; then
             echo "::error::The designated requirement does not name the signing certificate"
             exit 1
           fi
