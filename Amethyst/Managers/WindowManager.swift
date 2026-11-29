@@ -139,6 +139,16 @@ final class WindowManager<Application: ApplicationType>: NSObject, Codable {
 //        doMouseFollowsFocus(focusedWindow: focusedWindow)
     }
 
+    /// Waits a moment after a focus change, since a window an app orders out may still be listed on screen when the notification arrives, then reflows if a tracked window went on or off screen.
+    private func scheduleVisibleWindowsCheck() {
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(checkVisibleWindows(_:)), object: nil)
+        perform(#selector(checkVisibleWindows(_:)), with: nil, afterDelay: 0.2)
+    }
+
+    @objc func checkVisibleWindows(_ sender: AnyObject?) {
+        reflowIfVisibleWindowsChanged()
+    }
+
     @objc func applicationDidLaunch(_ notification: Notification) {
         guard let launchedApplication = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else {
             return
@@ -858,7 +868,7 @@ extension WindowManager: ApplicationObservationDelegate {
     }
 
     func application(_ application: AnyApplication<Application>, didFocusWindow window: Window) {
-        reflowIfVisibleWindowsChanged()
+        scheduleVisibleWindowsCheck()
 
         guard let screen = window.screen() else {
             return
@@ -884,6 +894,8 @@ extension WindowManager: ApplicationObservationDelegate {
     }
 
     func application(_ application: AnyApplication<Application>, didFindPotentiallyNewWindow window: Window) {
+        scheduleVisibleWindowsCheck()
+
         guard !windows.isWindowTracked(window) else {
             refreshTrackedWindow(window, application: application)
             return
@@ -977,9 +989,8 @@ extension WindowManager: ApplicationObservationDelegate {
         perform(#selector(applicationActivated(_:)), with: nil, afterDelay: 0.2)
     }
 
-    // The window may still be on screen when the notification arrives, so the check waits as activation does.
     func applicationDidLoseFocusedWindow(_ application: AnyApplication<Application>) {
-        applicationDidActivate(application)
+        scheduleVisibleWindowsCheck()
     }
 }
 
