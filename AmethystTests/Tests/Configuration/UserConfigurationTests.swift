@@ -540,6 +540,47 @@ class UserConfigurationTests: QuickSpec {
             }
         }
 
+        describe("small windows float") {
+            it("floats a window narrower or shorter than the small window size") {
+                let storage = TestConfigurationStorage()
+                let configuration = UserConfiguration(storage: storage)
+
+                storage.set(true, forKey: .floatSmallWindows)
+
+                // A browser extension's pop-up window, such as 1Password's.
+                expect(configuration.floatsSmallWindow(ofSize: CGSize(width: 400, height: 632))).to(beTrue())
+                expect(configuration.floatsSmallWindow(ofSize: CGSize(width: 900, height: 300))).to(beTrue())
+                expect(configuration.floatsSmallWindow(ofSize: CGSize(width: 300, height: 300))).to(beTrue())
+            }
+
+            it("tiles a window at least the small window size both ways") {
+                let storage = TestConfigurationStorage()
+                let configuration = UserConfiguration(storage: storage)
+
+                storage.set(true, forKey: .floatSmallWindows)
+
+                expect(configuration.floatsSmallWindow(ofSize: CGSize(width: 500, height: 500))).to(beFalse())
+                expect(configuration.floatsSmallWindow(ofSize: CGSize(width: 1605, height: 1058))).to(beFalse())
+            }
+
+            it("uses the configured small window size") {
+                let storage = TestConfigurationStorage()
+                let configuration = UserConfiguration(storage: storage)
+
+                storage.set(true, forKey: .floatSmallWindows)
+                storage.set(Float(300), forKey: .smallWindowSize)
+
+                expect(configuration.floatsSmallWindow(ofSize: CGSize(width: 400, height: 632))).to(beFalse())
+                expect(configuration.floatsSmallWindow(ofSize: CGSize(width: 299, height: 632))).to(beTrue())
+            }
+
+            it("floats nothing by size when float-small-windows is off") {
+                let configuration = UserConfiguration(storage: TestConfigurationStorage())
+
+                expect(configuration.floatsSmallWindow(ofSize: CGSize(width: 300, height: 300))).to(beFalse())
+            }
+        }
+
         describe("start with tiling disabled") {
             it("is disabled by default") {
                 let configuration = UserConfiguration(storage: TestConfigurationStorage())

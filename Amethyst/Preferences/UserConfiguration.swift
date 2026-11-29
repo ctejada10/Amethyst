@@ -617,6 +617,12 @@ class UserConfiguration: NSObject {
         return size > 0 ? size : 500
     }
 
+    /// Either side under the threshold: browser extension pop-ups are narrow but tall.
+    func floatsSmallWindow(ofSize size: CGSize) -> Bool {
+        let threshold = smallWindowSize()
+        return floatSmallWindows() && (size.width < threshold || size.height < threshold)
+    }
+
     func mouseFollowsFocus() -> Bool {
         return storage.bool(forKey: .mouseFollowsFocus)
     }
