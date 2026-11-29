@@ -67,6 +67,11 @@ extension ScreenType {
         return CGPoint(x: point.x, y: primaryScreen.frameIncludingDockAndMenu().height - point.y)
     }
 
+    /// The available screen whose identifier is `id`, or `nil` once that display is gone.
+    static func availableScreen(withID id: String) -> Self? {
+        return availableScreens.first { $0.screenID() == id }
+    }
+
     /// The screen whose display holds the whole of `frame`, or `nil` when the frame straddles displays, lies outside them all, or is null.
     static func screen(containing frame: CGRect) -> Self? {
         guard !frame.isNull else {

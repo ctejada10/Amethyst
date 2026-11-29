@@ -69,14 +69,19 @@ class HotKeyManager<Application: ApplicationType>: NSObject {
     }
 
     func setUpWithWindowManager(_ windowManager: WindowManager<Application>, configuration: UserConfiguration, appDelegate: AppDelegate) {
+        // Layout changes find the focused screen on the main queue too, where Space changes move it to another Space.
         constructCommandWithCommandKey(CommandKey.cycleLayoutForward.rawValue) {
-            let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
-            screenManager?.cycleLayoutForward()
+            DispatchQueue.main.async {
+                let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
+                screenManager?.cycleLayoutForward()
+            }
         }
 
         constructCommandWithCommandKey(CommandKey.cycleLayoutBackward.rawValue) {
-            let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
-            screenManager?.cycleLayoutBackward()
+            DispatchQueue.main.async {
+                let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
+                screenManager?.cycleLayoutBackward()
+            }
         }
 
         constructCommandWithCommandKey(CommandKey.shrinkMain.rawValue) {
@@ -284,8 +289,10 @@ class HotKeyManager<Application: ApplicationType>: NSObject {
 
         LayoutType<Application.Window>.availableLayoutStrings().forEach { (layoutKey, _) in
             self.constructCommandWithCommandKey(UserConfiguration.constructLayoutKeyString(layoutKey)) {
-                let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
-                screenManager?.selectLayout(layoutKey)
+                DispatchQueue.main.async {
+                    let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
+                    screenManager?.selectLayout(layoutKey)
+                }
             }
         }
     }

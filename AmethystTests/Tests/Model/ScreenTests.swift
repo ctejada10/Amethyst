@@ -56,5 +56,26 @@ class ScreenTests: QuickSpec {
                 }
             }
         }
+
+        describe("finding a screen by its display") {
+            afterEach {
+                TestScreen.availableScreens = []
+            }
+
+            it("finds the screen with the same identifier, wherever it is in the list") {
+                let builtIn = TestScreen(frame: CGRect(x: 0, y: 0, width: 1512, height: 982), isBuiltin: true)
+                let external = TestScreen(frame: CGRect(x: 1512, y: 0, width: 3200, height: 1800))
+                TestScreen.availableScreens = [builtIn, external]
+
+                expect(TestScreen.availableScreen(withID: external.screenID()!)).to(equal(external))
+            }
+
+            it("finds nothing once that display is gone, rather than another one") {
+                let external = TestScreen(frame: CGRect(x: 1512, y: 0, width: 3200, height: 1800))
+                TestScreen.availableScreens = [TestScreen(frame: CGRect(x: 0, y: 0, width: 1512, height: 982), isBuiltin: true)]
+
+                expect(TestScreen.availableScreen(withID: external.screenID()!)).to(beNil())
+            }
+        }
     }
 }

@@ -59,7 +59,12 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
     private var layouts: [Layout<Window>] = []
     private var layoutsBySpaceUUID: [String: [Layout<Window>]] = [:]
     private var currentLayoutIndex: Int = 0
+    /// The built-in Floating layout, on while the Space's layout is not among `layouts`. It is kept out of the cycle.
+    private var fallbackLayout: Layout<Window>?
     var currentLayout: Layout<Window>? {
+        if let fallbackLayout {
+            return fallbackLayout
+        }
         guard !layouts.isEmpty else {
             return nil
         }
@@ -72,7 +77,7 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
             LayoutMenuItemInfo(
                 key: layout.layoutKey,
                 name: layout.layoutName,
-                isSelected: index == currentLayoutIndex
+                isSelected: fallbackLayout == nil && index == currentLayoutIndex
             )
         }
     }
@@ -195,22 +200,24 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
             layoutsBySpaceUUID[space.uuid] = layouts
         }
 
-        if let spaceLayoutKey {
-            currentLayoutIndex = layoutIndex(for: spaceLayoutKey)
-        } else if !layouts.indices.contains(currentLayoutIndex) {
+        guard let spaceLayoutKey else {
+            if !layouts.indices.contains(currentLayoutIndex) {
+                currentLayoutIndex = 0
+            }
+            return
+        }
+
+        fallbackLayout = nil
+        guard let layoutKey = spaceLayoutStore.layoutKey(for: spaceLayoutKey, configuredDefaults: userConfiguration.spaceLayouts()) else {
             currentLayoutIndex = 0
-        }
-    }
-
-    /// The index in `layouts` of the layout for `key`, as the store gives it. A layout key that is not in `layouts` gives the floating layout, or the first layout when floating is not in `layouts` either.
-    private func layoutIndex(for key: SpaceLayoutKey) -> Int {
-        guard let layoutKey = spaceLayoutStore.layoutKey(for: key, configuredDefaults: userConfiguration.spaceLayouts()) else {
-            return 0
+            return
         }
 
-        return layouts.firstIndex { $0.layoutKey == layoutKey }
-            ?? layouts.firstIndex { $0.layoutKey == SpaceLayoutStore.fallbackLayoutKey }
-            ?? 0
+        if let index = layouts.firstIndex(where: { $0.layoutKey == layoutKey }) {
+            currentLayoutIndex = index
+        } else {
+            fallbackLayout = LayoutType<Window>.layoutForKey(SpaceLayoutStore.fallbackLayoutKey)
+        }
     }
 
     func distributeEvent(_ change: Change<Window>) {
@@ -378,33 +385,50 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
         setNeedsReflow()
     }
 
+    /// Cycles to the next layout. From the fallback layout, that is the first one.
     func cycleLayoutForward() {
-        setCurrentLayoutIndex((currentLayoutIndex + 1) % layouts.count)
-        setNeedsReflow()
+        onMainQueue {
+            self.setCurrentLayoutIndex(self.fallbackLayout == nil ? (self.currentLayoutIndex + 1) % self.layouts.count : 0)
+        }
     }
 
+    /// Cycles to the previous layout. From the fallback layout, that is the last one.
     func cycleLayoutBackward() {
-        setCurrentLayoutIndex((currentLayoutIndex == 0 ? layouts.count : currentLayoutIndex) - 1)
-        setNeedsReflow()
+        onMainQueue {
+            let index = self.fallbackLayout == nil ? self.currentLayoutIndex : self.layouts.count
+            self.setCurrentLayoutIndex((index == 0 ? self.layouts.count : index) - 1)
+        }
     }
 
     /// Selects the layout `layoutString` names. Selecting the layout that is already on keeps it.
     func selectLayout(_ layoutString: String) {
-        guard let layoutIndex = layouts.firstIndex(where: { $0.layoutKey == layoutString }) else {
-            return
-        }
+        onMainQueue {
+            guard let layoutIndex = self.layouts.firstIndex(where: { $0.layoutKey == layoutString }) else {
+                return
+            }
 
-        setCurrentLayoutIndex(layoutIndex)
-        setNeedsReflow()
+            self.setCurrentLayoutIndex(layoutIndex)
+        }
     }
 
-    /// Makes the layout at `index` current and saves it as the choice of the current Space's display kind and number.
+    /// Runs a layout change on the main queue, where Space changes run, so a Space change cannot fall between picking a layout and saving it, and two changes cannot lose a step.
+    private func onMainQueue(_ change: @escaping () -> Void) {
+        if Thread.isMainThread {
+            change()
+        } else {
+            DispatchQueue.main.async(execute: change)
+        }
+    }
+
+    /// Makes the layout at `index` current, saves it as the choice of the current Space's display kind and number, and reflows.
     private func setCurrentLayoutIndex(_ index: Int) {
         guard layouts.indices.contains(index) else {
             return
         }
 
         currentLayoutIndex = index
+        fallbackLayout = nil
+        setNeedsReflow()
 
         if let spaceLayoutKey {
             spaceLayoutStore.save(layouts[index].layoutKey, for: spaceLayoutKey)
@@ -448,12 +472,13 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
 
     /// Shows the current layout's tile at the bottom of this screen, whatever enables-layout-hud says, since only display-current-layout asks for it.
     func displayLayoutHUD() {
-        guard space?.type == CGSSpaceTypeUser, let content = layoutHUDContent(), let frame = screen?.frame() else {
+        guard space?.type == CGSSpaceTypeUser, let content = layoutHUDContent(), let screenID = screen?.screenID() else {
             return
         }
 
         DispatchQueue.main.async {
-            guard let nsScreen = NSScreen.screens.first(where: { $0.frame == frame }) ?? NSScreen.main else {
+            // The display can go away before the main queue gets here; then there is no tile to show.
+            guard let nsScreen = AMScreen.availableScreen(withID: screenID)?.screen else {
                 return
             }
             self.layoutHUD.show(content, on: nsScreen)
