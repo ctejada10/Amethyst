@@ -63,6 +63,7 @@ extension UserDefaults: ConfigurationStorage {
 
 enum ConfigurationKey: String {
     case layouts = "layouts"
+    case spaceLayouts = "space-layouts"
     case commandMod = "mod"
     case commandKey = "key"
     case mod1 = "mod1"
@@ -517,6 +518,11 @@ class UserConfiguration: NSObject {
 
     func setLayoutKeys(_ layoutKeys: [String]) {
         storage.set(layoutKeys as Any?, forKey: .layouts)
+    }
+
+    /// The `space-layouts` setting: for each display kind (`built-in` or `external`), the default layout keys of Spaces 1, 2 and so on.
+    func spaceLayouts() -> [String: [String]] {
+        return storage.object(forKey: .spaceLayouts) as? [String: [String]] ?? [:]
     }
 
     func runningApplication(_ runningApplication: BundleIdentifiable, byDefaultFloatsForTitle title: String?) -> Reliable<DefaultFloat> {

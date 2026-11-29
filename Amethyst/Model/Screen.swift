@@ -46,6 +46,9 @@ protocol ScreenType: Equatable {
     /// The opaque idenfitifer for the screen in the underlying graphics system.
     func screenID() -> String?
 
+    /// `true` for the display built into the Mac, such as a laptop's own screen.
+    var isBuiltin: Bool { get }
+
     /// Raises the window to the foreground.
     func focusScreen()
 }
@@ -111,11 +114,7 @@ struct AMScreen: ScreenType {
             frame.size.height = windowMinimumHeight
         }
 
-         let isDisablePaddingOnBuiltinDisplay: Bool =
-             UserConfiguration.shared.disablePaddingOnBuiltinDisplay()
-         let screenNumber = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
-         let isScreenBuiltin: Bool = screenNumber.map { CGDisplayIsBuiltin($0) == 1 } ?? false
-         if isDisablePaddingOnBuiltinDisplay && isScreenBuiltin {return frame}
+         if UserConfiguration.shared.disablePaddingOnBuiltinDisplay() && isBuiltin {return frame}
 
         let paddingTop = UserConfiguration.shared.screenPaddingTop()
         let paddingBottom = UserConfiguration.shared.screenPaddingBottom()
@@ -129,6 +128,11 @@ struct AMScreen: ScreenType {
         frame.size.height -= (paddingBottom + paddingTop)
 
         return frame
+    }
+
+    var isBuiltin: Bool {
+        let screenNumber = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
+        return screenNumber.map { CGDisplayIsBuiltin($0) == 1 } ?? false
     }
 
     func frameIncludingDockAndMenu() -> CGRect {

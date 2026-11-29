@@ -9,6 +9,21 @@
 import Foundation
 import Silica
 
+/// Decides when a window stopped or started being visible without telling Amethyst, such as an Electron app ordering its window out on close and keeping it alive.
+enum WindowVisibility {
+    /**
+     Whether the tracked windows that are on screen differ between two on-screen snapshots.
+
+     - Parameters:
+        - tracked: The IDs of the windows Amethyst tracks.
+        - before: The IDs of the windows on screen in the earlier snapshot.
+        - after: The IDs of the windows on screen now.
+     */
+    static func trackedWindowsChanged(tracked: Set<CGWindowID>, before: Set<CGWindowID>, after: Set<CGWindowID>) -> Bool {
+        return tracked.intersection(before) != tracked.intersection(after)
+    }
+}
+
 extension WindowManager {
     class Windows {
         private(set) var windows: [Window] = []
@@ -207,9 +222,14 @@ extension WindowManager {
             deactivatedPIDs.insert(pid)
         }
 
-        func regenerateActiveIDCache() {
+        /// Reads which windows are on screen again.
+        ///
+        /// - Returns: `true` when a tracked window went on or off screen since the last read.
+        @discardableResult func regenerateActiveIDCache() -> Bool {
+            let previousActiveIDs = activeIDCache
             let windowDescriptions = CGWindowsInfo<Window>(options: .optionOnScreenOnly, windowID: CGWindowID(0))
             activeIDCache = windowDescriptions?.activeIDs() ?? Set()
+            return WindowVisibility.trackedWindowsChanged(tracked: Set(windows.map { $0.cgID() }), before: previousActiveIDs, after: activeIDCache)
         }
 
         // MARK: Window Sets

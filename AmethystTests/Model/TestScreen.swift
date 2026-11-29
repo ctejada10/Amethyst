@@ -21,9 +21,11 @@ final class TestScreen: ScreenType {
 
     private let id: String = UUID().uuidString
     private let internalFrame: CGRect
+    var isBuiltin: Bool
 
-    init(frame: CGRect) {
+    init(frame: CGRect, isBuiltin: Bool = false) {
         internalFrame = frame
+        self.isBuiltin = isBuiltin
     }
 
     convenience init() {

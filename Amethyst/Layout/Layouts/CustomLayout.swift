@@ -211,7 +211,8 @@ class CustomLayout<Window: WindowType>: StatefulLayout<Window>, PanedLayout {
                 return nil
             }
 
-            guard let frame = assignments.objectForKeyedSubscript(jsWindow.id) else {
+            // A window the layout leaves out of its result reads as undefined, and stays where it is.
+            guard let frame = assignments.objectForKeyedSubscript(jsWindow.id), !frame.isUndefined, !frame.isNull else {
                 return nil
             }
 

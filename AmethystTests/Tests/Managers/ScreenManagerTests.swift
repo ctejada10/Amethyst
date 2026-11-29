@@ -31,42 +31,32 @@ private final class TestDelegate: ScreenManagerDelegate {
 class ScreenManagerTests: QuickSpec {
     override func spec() {
         describe("layout HUD") {
-            func screenManager(with configuration: UserConfiguration, layoutKey: String = "tall") -> ScreenManager<TestDelegate> {
+            func screenManager(layoutKey: String) -> ScreenManager<TestDelegate> {
+                let configuration = UserConfiguration(storage: TestConfigurationStorage())
                 configuration.setLayoutKeys([layoutKey])
                 let screen = TestScreen(frame: CGRect(origin: .zero, size: CGSize(width: 2000, height: 1000)))
                 return ScreenManager<TestDelegate>(screen: screen, delegate: TestDelegate(), userConfiguration: configuration)
             }
 
-            it("names the layout and leaves the description empty while tiling is enabled") {
-                let configuration = UserConfiguration(storage: TestConfigurationStorage())
-                let content = screenManager(with: configuration).layoutHUDContent()
-
-                expect(content.title).to(equal("Tall"))
-                expect(content.description).to(equal(""))
+            it("draws each of the custom layouts and floating with its own glyph and short name") {
+                let names = ["center": "Center", "grid": "Grid", "bsp-left": "BSP", "tall-left": "Tall", "floating": "Floating"]
+                for (key, name) in names {
+                    let content = LayoutHUD.content(forLayoutKey: key, layoutName: "ignored")
+                    expect(content.name).to(equal(name))
+                    expect(content.glyph).toNot(equal(LayoutHUD.fallbackGlyph))
+                }
+                expect(LayoutHUD.content(forLayoutKey: "floating", layoutName: "").glyph.overlaps).to(beTrue())
             }
 
-            it("shows the layout's own description only when the About layouts debug option is on") {
-                let storage = TestConfigurationStorage()
-                let configuration = UserConfiguration(storage: storage)
+            it("names any other layout by its own name, with the fallback glyph") {
+                let content = LayoutHUD.content(forLayoutKey: "wide", layoutName: "Wide")
 
-                expect(screenManager(with: configuration, layoutKey: "bsp").layoutHUDContent().description).to(equal(""))
-
-                storage.set(true, forKey: .debugLayoutInfo)
-                expect(screenManager(with: configuration, layoutKey: "bsp").layoutHUDContent().description).toNot(beEmpty())
+                expect(content).to(equal(LayoutHUD.Content(glyph: LayoutHUD.fallbackGlyph, name: "Wide")))
             }
 
-            it("says that tiling is disabled under the layout name, whatever the debug option says") {
-                let storage = TestConfigurationStorage()
-                let configuration = UserConfiguration(storage: storage)
-                configuration.tilingEnabled = false
-
-                var content = screenManager(with: configuration, layoutKey: "bsp").layoutHUDContent()
-                expect(content.title).to(equal("Binary Space Partitioning"))
-                expect(content.description).to(equal("Tiling Disabled"))
-
-                storage.set(true, forKey: .debugLayoutInfo)
-                content = screenManager(with: configuration, layoutKey: "bsp").layoutHUDContent()
-                expect(content.description).to(equal("Tiling Disabled"))
+            it("shows the screen's current layout") {
+                expect(screenManager(layoutKey: "floating").layoutHUDContent()?.name).to(equal("Floating"))
+                expect(screenManager(layoutKey: "bsp").layoutHUDContent()?.name).to(equal("Binary Space Partitioning"))
             }
         }
 

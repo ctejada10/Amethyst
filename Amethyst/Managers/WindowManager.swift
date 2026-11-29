@@ -130,6 +130,8 @@ final class WindowManager<Application: ApplicationType>: NSObject, Codable {
     }
 
     @objc func applicationActivated(_ sender: AnyObject) {
+        reflowIfVisibleWindowsChanged()
+
         guard let focusedWindow = Window.currentlyFocused(), let screen = focusedWindow.screen() else {
             return
         }
@@ -312,6 +314,13 @@ extension WindowManager {
             remove(window: window)
         }
         applications.removeValue(forKey: pid)
+    }
+
+    /// Reflows every screen when a tracked window went on or off screen without being destroyed, so a window an app hides on close gives up its place.
+    private func reflowIfVisibleWindowsChanged() {
+        if windows.regenerateActiveIDCache() {
+            markAllScreensForReflow()
+        }
     }
 
     fileprivate func activate(application: AnyApplication<Application>) {
@@ -849,6 +858,8 @@ extension WindowManager: ApplicationObservationDelegate {
     }
 
     func application(_ application: AnyApplication<Application>, didFocusWindow window: Window) {
+        reflowIfVisibleWindowsChanged()
+
         guard let screen = window.screen() else {
             return
         }
@@ -964,6 +975,11 @@ extension WindowManager: ApplicationObservationDelegate {
             object: nil
         )
         perform(#selector(applicationActivated(_:)), with: nil, afterDelay: 0.2)
+    }
+
+    // The window may still be on screen when the notification arrives, so the check waits as activation does.
+    func applicationDidLoseFocusedWindow(_ application: AnyApplication<Application>) {
+        applicationDidActivate(application)
     }
 }
 

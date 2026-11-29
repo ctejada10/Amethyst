@@ -10,6 +10,7 @@
 import Foundation
 import Nimble
 import Quick
+import Silica
 import SwiftyJSON
 
 class CGSpacesInfoTests: QuickSpec {
@@ -50,6 +51,29 @@ class CGSpacesInfoTests: QuickSpec {
             it("is unknown when displays share their Spaces") {
                 TestScreen.screensHaveSeparateSpaces = false
                 expect(CGSpacesInfo<TestWindow>.screenForSpaceID(12)).to(beNil())
+            }
+        }
+
+        describe("the number of a Space") {
+            let screenDescription = JSON([
+                "Display Identifier": "display",
+                "Spaces": [
+                    ["ManagedSpaceID": 11, "type": 0],
+                    ["ManagedSpaceID": 12, "type": 4],
+                    ["ManagedSpaceID": 13, "type": 0],
+                    ["ManagedSpaceID": 14, "type": 0]
+                ]
+            ])
+
+            it("counts only the user Spaces before it on its display") {
+                expect(CGSpacesInfo<TestWindow>.userSpaceNumber(of: Space(id: 11, type: CGSSpaceTypeUser, uuid: ""), inScreenDescription: screenDescription)).to(equal(1))
+                expect(CGSpacesInfo<TestWindow>.userSpaceNumber(of: Space(id: 13, type: CGSSpaceTypeUser, uuid: ""), inScreenDescription: screenDescription)).to(equal(2))
+                expect(CGSpacesInfo<TestWindow>.userSpaceNumber(of: Space(id: 14, type: CGSSpaceTypeUser, uuid: ""), inScreenDescription: screenDescription)).to(equal(3))
+            }
+
+            it("is unknown for a full-screen Space and for a Space the display does not list") {
+                expect(CGSpacesInfo<TestWindow>.userSpaceNumber(of: Space(id: 12, type: CGSSpaceType(rawValue: 4), uuid: ""), inScreenDescription: screenDescription)).to(beNil())
+                expect(CGSpacesInfo<TestWindow>.userSpaceNumber(of: Space(id: 99, type: CGSSpaceTypeUser, uuid: ""), inScreenDescription: screenDescription)).to(beNil())
             }
         }
 

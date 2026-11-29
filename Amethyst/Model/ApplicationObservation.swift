@@ -82,6 +82,14 @@ protocol ApplicationObservationDelegate: AnyObject {
          - application: The application that was activated.
      */
     func applicationDidActivate(_ application: AnyApplication<Application>)
+
+    /**
+     Called when the application's focused window changed to none, as when it closes or orders out its last window and stays frontmost.
+
+     - Parameters:
+         - application: The application the event occurred in.
+     */
+    func applicationDidLoseFocusedWindow(_ application: AnyApplication<Application>)
 }
 
 /**
@@ -338,6 +346,7 @@ struct ApplicationObservation<Delegate: ApplicationObservationDelegate> {
             delegate?.application(application, didRemoveWindow: window)
         case .focusedWindowChanged:
             guard let focusedWindow = Window.currentlyFocused() else {
+                delegate?.applicationDidLoseFocusedWindow(application)
                 return
             }
             delegate?.application(application, didFocusWindow: focusedWindow)
