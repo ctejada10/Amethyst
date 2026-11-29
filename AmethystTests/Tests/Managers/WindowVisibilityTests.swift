@@ -5,6 +5,7 @@
 
 @testable import Amethyst
 import CoreGraphics
+import Foundation
 import Nimble
 import Quick
 
@@ -46,6 +47,29 @@ class WindowVisibilityTests: QuickSpec {
 
                 expect(changes.take()).to(beTrue())
                 expect(changes.take()).to(beFalse())
+            }
+        }
+
+        describe("the once-a-second check during a mouse gesture") {
+            let now = Date()
+
+            it("reflows while no button is down") {
+                expect(MouseState<TestWindow>.pointing.holdsReflow(at: now, threshold: 0.15)).to(beFalse())
+            }
+
+            it("waits while a button is down or a window is dragged") {
+                expect(MouseState<TestWindow>.clicking.holdsReflow(at: now, threshold: 0.15)).to(beTrue())
+                expect(MouseState<TestWindow>.dragging.holdsReflow(at: now, threshold: 0.15)).to(beTrue())
+            }
+
+            it("waits just after a drag, while its move may still arrive") {
+                let state = MouseState<TestWindow>.doneDragging(atTime: now.addingTimeInterval(-0.05))
+                expect(state.holdsReflow(at: now, threshold: 0.15)).to(beTrue())
+            }
+
+            it("reflows once a finished drag has settled") {
+                let state = MouseState<TestWindow>.doneDragging(atTime: now.addingTimeInterval(-1))
+                expect(state.holdsReflow(at: now, threshold: 0.15)).to(beFalse())
             }
         }
     }

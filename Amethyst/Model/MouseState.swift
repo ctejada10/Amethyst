@@ -22,6 +22,18 @@ enum MouseState<Window: WindowType> {
     case moving(window: Window)
     case resizing(screen: Screen, ratio: CGFloat)
     case doneDragging(atTime: Date)
+
+    /// Whether a reflow now would drop a swap or fight a resize: a button is down, or a drag ended so recently that its move may still arrive.
+    func holdsReflow(at now: Date, threshold: TimeInterval) -> Bool {
+        switch self {
+        case .pointing:
+            return false
+        case let .doneDragging(atTime):
+            return now.timeIntervalSince(atTime) < threshold
+        case .clicking, .dragging, .moving, .resizing:
+            return true
+        }
+    }
 }
 
 /// MouseStateKeeper will need a few things to do its job effectively

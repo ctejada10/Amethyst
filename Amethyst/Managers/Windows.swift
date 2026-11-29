@@ -40,6 +40,8 @@ extension WindowManager {
     class Windows {
         private(set) var windows: [Window] = []
         private(set) var lastMainWindows: [CGSSpaceID: Window?] = [:]
+        // Hotkeys read the cache on a background queue while the main queue rewrites it, so both go through this lock.
+        private let activeIDLock = NSLock()
         private var activeIDCache: Set<CGWindowID> = Set()
         private var visibilityChanges = WindowVisibilityChanges()
         private var deactivatedPIDs: Set<pid_t> = Set()
@@ -212,7 +214,16 @@ extension WindowManager {
         }
 
         func isWindowActive(_ window: Window) -> Bool {
-            return window.isActive() && activeIDCache.contains(window.cgID())
+            guard window.isActive() else {
+                return false
+            }
+            return activeIDs().contains(window.cgID())
+        }
+
+        private func activeIDs() -> Set<CGWindowID> {
+            activeIDLock.lock()
+            defer { activeIDLock.unlock() }
+            return activeIDCache
         }
 
         func isWindowHidden(_ window: Window) -> Bool {
@@ -237,14 +248,20 @@ extension WindowManager {
 
         /// Reads which windows are on screen again, and records the tracked windows that went on or off screen.
         func regenerateActiveIDCache() {
-            let previousActiveIDs = activeIDCache
+            let trackedIDs = Set(windows.map { $0.cgID() })
+            // The read happens under the lock too, so a refresh that read earlier can't publish after one that read later.
+            activeIDLock.lock()
+            defer { activeIDLock.unlock() }
             let windowDescriptions = CGWindowsInfo<Window>(options: .optionOnScreenOnly, windowID: CGWindowID(0))
-            activeIDCache = windowDescriptions?.activeIDs() ?? Set()
-            visibilityChanges.record(tracked: Set(windows.map { $0.cgID() }), before: previousActiveIDs, after: activeIDCache)
+            let currentActiveIDs = windowDescriptions?.activeIDs() ?? Set()
+            visibilityChanges.record(tracked: trackedIDs, before: activeIDCache, after: currentActiveIDs)
+            activeIDCache = currentActiveIDs
         }
 
         /// Whether a tracked window went on or off screen since the last call.
         func takeVisibilityChanges() -> Bool {
+            activeIDLock.lock()
+            defer { activeIDLock.unlock() }
             return visibilityChanges.take()
         }
 
@@ -264,7 +281,7 @@ extension WindowManager {
             }
 
             let snapshotFloatingMap = floatingMap
-            let snapshotActiveIDCache = activeIDCache
+            let snapshotActiveIDCache = activeIDs()
             let snapshotWindowsByID = Dictionary(uniqueKeysWithValues: windows.map { ($0.id(), $0) })
 
             return WindowSet<Window>(
