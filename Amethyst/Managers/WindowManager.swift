@@ -68,6 +68,7 @@ final class WindowManager<Application: ApplicationType>: NSObject, Codable {
     private var earlyFocusedWindows: Set<Window.WindowID> = []
     private var eventQueue: [PendingEvent] = []
     private var visibleWindowsTimer: Timer?
+    private var releaseChecksGeneration = 0
 
     private lazy var mouseStateKeeper = MouseStateKeeper(delegate: self)
     private lazy var applicationEventHandler = ApplicationEventHandler(delegate: self)
@@ -848,10 +849,14 @@ extension WindowManager: MouseStateKeeperDelegate {
     }
 
     // A click on a background window's close button orders it out with no notification, and its close animation takes a moment, so check a few times over the next second rather than wait for the timer.
+    // A later release replaces the earlier one's checks, so a double-click runs one set.
     func mouseButtonReleased() {
+        releaseChecksGeneration += 1
+        let generation = releaseChecksGeneration
         for delay in [0.1, 0.25, 0.4, 0.6, 0.8] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                self?.reflowIfVisibleWindowsChangedOutsideGesture()
+                guard let self, self.releaseChecksGeneration == generation else { return }
+                self.reflowIfVisibleWindowsChangedOutsideGesture()
             }
         }
     }
