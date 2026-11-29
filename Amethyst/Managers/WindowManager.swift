@@ -849,7 +849,7 @@ extension WindowManager: MouseStateKeeperDelegate {
     }
 
     // A click on a background window's close button orders it out with no notification, and its close animation takes a moment, so check a few times over the next second rather than wait for the timer.
-    // A later release replaces the earlier one's checks, so a double-click runs one set.
+    // A later release cancels the earlier one's remaining checks, so a double-click mostly runs one set.
     func mouseButtonReleased() {
         releaseChecksGeneration += 1
         let generation = releaseChecksGeneration
