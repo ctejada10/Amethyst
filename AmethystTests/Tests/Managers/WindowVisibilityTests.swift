@@ -5,6 +5,7 @@
 
 @testable import Amethyst
 import CoreGraphics
+import Foundation
 import Nimble
 import Quick
 
