@@ -328,7 +328,8 @@ extension WindowManager {
 
     /// Reflows every screen when a tracked window went on or off screen without being destroyed, so a window an app hides on close gives up its place.
     private func reflowIfVisibleWindowsChanged() {
-        if windows.regenerateActiveIDCache() {
+        windows.regenerateActiveIDCache()
+        if windows.takeVisibilityChanges() {
             markAllScreensForReflow()
         }
     }
