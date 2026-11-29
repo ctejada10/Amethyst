@@ -869,8 +869,6 @@ extension WindowManager: ApplicationObservationDelegate {
     }
 
     func application(_ application: AnyApplication<Application>, didFocusWindow window: Window) {
-        scheduleVisibleWindowsCheck()
-
         guard let screen = window.screen() else {
             return
         }
@@ -895,8 +893,6 @@ extension WindowManager: ApplicationObservationDelegate {
     }
 
     func application(_ application: AnyApplication<Application>, didFindPotentiallyNewWindow window: Window) {
-        scheduleVisibleWindowsCheck()
-
         guard !windows.isWindowTracked(window) else {
             refreshTrackedWindow(window, application: application)
             return
@@ -990,7 +986,7 @@ extension WindowManager: ApplicationObservationDelegate {
         perform(#selector(applicationActivated(_:)), with: nil, afterDelay: 0.2)
     }
 
-    func applicationDidLoseFocusedWindow(_ application: AnyApplication<Application>) {
+    func applicationDidChangeFocus(_ application: AnyApplication<Application>) {
         scheduleVisibleWindowsCheck()
     }
 }
