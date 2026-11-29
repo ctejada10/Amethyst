@@ -248,11 +248,12 @@ extension WindowManager {
 
         /// Reads which windows are on screen again, and records the tracked windows that went on or off screen.
         func regenerateActiveIDCache() {
-            let windowDescriptions = CGWindowsInfo<Window>(options: .optionOnScreenOnly, windowID: CGWindowID(0))
-            let currentActiveIDs = windowDescriptions?.activeIDs() ?? Set()
             let trackedIDs = Set(windows.map { $0.cgID() })
+            // The read happens under the lock too, so a refresh that read earlier can't publish after one that read later.
             activeIDLock.lock()
             defer { activeIDLock.unlock() }
+            let windowDescriptions = CGWindowsInfo<Window>(options: .optionOnScreenOnly, windowID: CGWindowID(0))
+            let currentActiveIDs = windowDescriptions?.activeIDs() ?? Set()
             visibilityChanges.record(tracked: trackedIDs, before: activeIDCache, after: currentActiveIDs)
             activeIDCache = currentActiveIDs
         }
