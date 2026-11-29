@@ -6,6 +6,7 @@
 //  Copyright © 2015 Ian Ynda-Hummel. All rights reserved.
 //
 
+import Cocoa
 import Foundation
 import Silica
 
@@ -37,11 +38,14 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
 
     private(set) var screen: Screen?
     private(set) var space: Space?
+    /// The display kind and number of `space`, which pick its layout. `nil` while `space` is not a user Space.
+    private(set) var spaceLayoutKey: SpaceLayoutKey?
 
     /// The last window that has been focused on the screen. This value is updated by the notification observations in
     /// `ObserveApplicationNotifications`.
     private(set) var lastFocusedWindow: Window?
     private let userConfiguration: UserConfiguration
+    private let spaceLayoutStore: SpaceLayoutStore
 
     private let reflowOperationDispatchQueue = DispatchQueue(
         label: "ScreenManager.reflowOperationQueue",
@@ -53,11 +57,14 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
     private let reflowOperationQueue = OperationQueue()
 
     private var layouts: [Layout<Window>] = []
-    private var currentLayoutIndexBySpaceUUID: [String: Int] = [:]
     private var layoutsBySpaceUUID: [String: [Layout<Window>]] = [:]
     private var currentLayoutIndex: Int = 0
-    var previousLayoutKey: String?
+    /// The built-in Floating layout, on while the Space's layout is not among `layouts`. It is kept out of the cycle.
+    private var fallbackLayout: Layout<Window>?
     var currentLayout: Layout<Window>? {
+        if let fallbackLayout {
+            return fallbackLayout
+        }
         guard !layouts.isEmpty else {
             return nil
         }
@@ -70,17 +77,19 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
             LayoutMenuItemInfo(
                 key: layout.layoutKey,
                 name: layout.layoutName,
-                isSelected: index == currentLayoutIndex
+                isSelected: fallbackLayout == nil && index == currentLayoutIndex
             )
         }
     }
 
     private let layoutNameWindowController: LayoutNameWindowController
+    private lazy var layoutHUD = LayoutHUD()
 
-    init(screen: Screen, delegate: Delegate, userConfiguration: UserConfiguration) {
+    init(screen: Screen, delegate: Delegate, userConfiguration: UserConfiguration, spaceLayoutStore: SpaceLayoutStore = .shared) {
         self.screen = screen
         self.delegate = delegate
         self.userConfiguration = userConfiguration
+        self.spaceLayoutStore = spaceLayoutStore
 
         layoutNameWindowController = LayoutNameWindowController(windowNibName: "LayoutNameWindow")
 
@@ -101,6 +110,13 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
         }
 
         layoutNameWindowController = LayoutNameWindowController(windowNibName: "LayoutNameWindow")
+        spaceLayoutStore = .shared
+
+        super.init()
+
+        layouts = LayoutType.layoutsWithConfiguration(userConfiguration)
+
+        reflowOperationQueue.underlyingQueue = reflowOperationDispatchQueue
     }
 
     /**
@@ -156,20 +172,51 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
         self.screen = screen
     }
 
-    func updateSpace(to space: Space) {
-        if let currentSpace = self.space {
-            currentLayoutIndexBySpaceUUID[currentSpace.uuid] = currentLayoutIndex
+    /**
+     Moves the screen manager to `space` and gives it the layout of its display kind and number.
+
+     - Parameters:
+        - space: The Space now current on the screen.
+        - number: The number of `space` among the user Spaces of its display, or `nil` when it is not a user Space.
+
+     Nothing changes when the Space, its number and the display kind are all as before. A Space that is not a user Space keeps the current layout and is never looked up or saved.
+     */
+    func updateSpace(to space: Space, number: Int?) {
+        let spaceLayoutKey = number.flatMap { number in
+            screen.map { SpaceLayoutKey(displayKind: DisplayKind(isBuiltin: $0.isBuiltin), spaceNumber: number) }
+        }
+
+        guard space != self.space || spaceLayoutKey != self.spaceLayoutKey else {
+            return
         }
 
         self.space = space
-
-        setCurrentLayoutIndex(currentLayoutIndexBySpaceUUID[space.uuid] ?? 0, changingSpace: true)
+        self.spaceLayoutKey = spaceLayoutKey
 
         if let layouts = layoutsBySpaceUUID[space.uuid] {
             self.layouts = layouts
         } else {
             self.layouts = LayoutType.layoutsWithConfiguration(userConfiguration)
             layoutsBySpaceUUID[space.uuid] = layouts
+        }
+
+        guard let spaceLayoutKey else {
+            if !layouts.indices.contains(currentLayoutIndex) {
+                currentLayoutIndex = 0
+            }
+            return
+        }
+
+        fallbackLayout = nil
+        guard let layoutKey = spaceLayoutStore.layoutKey(for: spaceLayoutKey, configuredDefaults: userConfiguration.spaceLayouts()) else {
+            currentLayoutIndex = 0
+            return
+        }
+
+        if let index = layouts.firstIndex(where: { $0.layoutKey == layoutKey }) {
+            currentLayoutIndex = index
+        } else {
+            fallbackLayout = LayoutType<Window>.layoutForKey(SpaceLayoutStore.fallbackLayoutKey)
         }
     }
 
@@ -338,45 +385,38 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
         setNeedsReflow()
     }
 
+    /// Cycles to the next layout. From the fallback layout, that is the first one.
     func cycleLayoutForward() {
-        setCurrentLayoutIndex((currentLayoutIndex + 1) % layouts.count)
-        setNeedsReflow()
+        setCurrentLayoutIndex(fallbackLayout == nil ? (currentLayoutIndex + 1) % layouts.count : 0)
     }
 
+    /// Cycles to the previous layout. From the fallback layout, that is the last one.
     func cycleLayoutBackward() {
-        setCurrentLayoutIndex((currentLayoutIndex == 0 ? layouts.count : currentLayoutIndex) - 1)
-        setNeedsReflow()
+        let index = fallbackLayout == nil ? currentLayoutIndex : layouts.count
+        setCurrentLayoutIndex((index == 0 ? layouts.count : index) - 1)
     }
 
+    /// Selects the layout `layoutString` names. Selecting the layout that is already on keeps it.
     func selectLayout(_ layoutString: String) {
-        guard let currentLayoutKey = currentLayout?.layoutKey else {
-            return
-        }
-
-        let nextLayoutKey = currentLayoutKey == layoutString ? previousLayoutKey : layoutString
-
-        guard let layoutIndex = layouts.firstIndex(where: { $0.layoutKey == nextLayoutKey }) else {
+        guard let layoutIndex = layouts.firstIndex(where: { $0.layoutKey == layoutString }) else {
             return
         }
 
         setCurrentLayoutIndex(layoutIndex)
-        setNeedsReflow()
-        previousLayoutKey = currentLayoutKey
     }
 
-    private func setCurrentLayoutIndex(_ index: Int, changingSpace: Bool = false) {
-        guard (0..<layouts.count).contains(index) else {
+    /// Makes the layout at `index` current, saves it as the choice of the current Space's display kind and number, and reflows.
+    private func setCurrentLayoutIndex(_ index: Int) {
+        guard layouts.indices.contains(index) else {
             return
         }
 
         currentLayoutIndex = index
+        fallbackLayout = nil
+        setNeedsReflow()
 
-        guard !changingSpace || userConfiguration.enablesLayoutHUDOnSpaceChange() else {
-            return
-        }
-
-        DispatchQueue.main.async {
-            self.displayLayoutHUD()
+        if let spaceLayoutKey {
+            spaceLayoutStore.save(layouts[index].layoutKey, for: spaceLayoutKey)
         }
     }
 
@@ -410,29 +450,24 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
         return statefulLayout.nextWindowIDClockwise()
     }
 
-    /// The title and description the layout HUD shows: the layout name, and under it either "Tiling Disabled" while
-    /// tiling is off, or the layout's own description when the About layouts debug option asks for it.
-    func layoutHUDContent() -> (title: String, description: String) {
-        let currentLayoutName = currentLayout.flatMap({ $0.layoutName }) ?? "None"
-
-        guard userConfiguration.tilingEnabled else {
-            return (currentLayoutName, "Tiling Disabled")
-        }
-
-        guard userConfiguration.showsLayoutDebugInfo() else {
-            return (currentLayoutName, "")
-        }
-
-        return (currentLayoutName, currentLayout?.layoutDescription ?? "")
+    /// What the layout HUD shows for the current layout, or `nil` when there is none.
+    func layoutHUDContent() -> LayoutHUD.Content? {
+        return currentLayout.map { LayoutHUD.content(forLayoutKey: $0.layoutKey, layoutName: $0.layoutName) }
     }
 
+    /// Shows the current layout's tile at the bottom of this screen, whatever enables-layout-hud says, since only display-current-layout asks for it.
     func displayLayoutHUD() {
-        guard userConfiguration.enablesLayoutHUD(), space?.type == CGSSpaceTypeUser else {
+        guard space?.type == CGSSpaceTypeUser, let content = layoutHUDContent(), let screenID = screen?.screenID() else {
             return
         }
 
-        let content = layoutHUDContent()
-        displayCustomHUD(title: content.title, description: content.description)
+        DispatchQueue.main.async {
+            // The display can go away before the main queue gets here; then there is no tile to show.
+            guard let nsScreen = AMScreen.availableScreen(withID: screenID)?.screen else {
+                return
+            }
+            self.layoutHUD.show(content, on: nsScreen)
+        }
     }
 
     /// Shows whether tiling is enabled or disabled, following the same preference as the layout HUD. The HUD window is

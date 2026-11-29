@@ -9,11 +9,39 @@
 import Foundation
 import Silica
 
+/**
+ Collects the tracked windows that went on or off screen without telling Amethyst, such as an Electron app ordering its window out on close and keeping it alive.
+
+ Many paths read the on-screen list and reflow only their own display, so a change one read sees is kept until a reflow of every display takes it.
+ */
+struct WindowVisibilityChanges {
+    private var windowIDs: Set<CGWindowID> = []
+
+    /**
+     Records the tracked windows whose visibility differs between two on-screen snapshots.
+
+     - Parameters:
+        - tracked: The IDs of the windows Amethyst tracks.
+        - before: The IDs of the windows on screen in the earlier snapshot.
+        - after: The IDs of the windows on screen now.
+     */
+    mutating func record(tracked: Set<CGWindowID>, before: Set<CGWindowID>, after: Set<CGWindowID>) {
+        windowIDs.formUnion(tracked.intersection(before.symmetricDifference(after)))
+    }
+
+    /// Whether a tracked window went on or off screen since the last take, forgetting the changes.
+    mutating func take() -> Bool {
+        defer { windowIDs.removeAll() }
+        return !windowIDs.isEmpty
+    }
+}
+
 extension WindowManager {
     class Windows {
         private(set) var windows: [Window] = []
         private(set) var lastMainWindows: [CGSSpaceID: Window?] = [:]
         private var activeIDCache: Set<CGWindowID> = Set()
+        private var visibilityChanges = WindowVisibilityChanges()
         private var deactivatedPIDs: Set<pid_t> = Set()
         private var floatingMap: [Window.WindowID: Bool] = [:]
 
@@ -207,9 +235,17 @@ extension WindowManager {
             deactivatedPIDs.insert(pid)
         }
 
+        /// Reads which windows are on screen again, and records the tracked windows that went on or off screen.
         func regenerateActiveIDCache() {
+            let previousActiveIDs = activeIDCache
             let windowDescriptions = CGWindowsInfo<Window>(options: .optionOnScreenOnly, windowID: CGWindowID(0))
             activeIDCache = windowDescriptions?.activeIDs() ?? Set()
+            visibilityChanges.record(tracked: Set(windows.map { $0.cgID() }), before: previousActiveIDs, after: activeIDCache)
+        }
+
+        /// Whether a tracked window went on or off screen since the last call.
+        func takeVisibilityChanges() -> Bool {
+            return visibilityChanges.take()
         }
 
         // MARK: Window Sets

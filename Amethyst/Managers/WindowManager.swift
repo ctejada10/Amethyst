@@ -130,11 +130,23 @@ final class WindowManager<Application: ApplicationType>: NSObject, Codable {
     }
 
     @objc func applicationActivated(_ sender: AnyObject) {
+        reflowIfVisibleWindowsChanged()
+
         guard let focusedWindow = Window.currentlyFocused(), let screen = focusedWindow.screen() else {
             return
         }
         markScreenForReflow(screen)
 //        doMouseFollowsFocus(focusedWindow: focusedWindow)
+    }
+
+    /// Waits a moment after a focus change, since a window an app orders out may still be listed on screen when the notification arrives, then reflows if a tracked window went on or off screen.
+    private func scheduleVisibleWindowsCheck() {
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(checkVisibleWindows(_:)), object: nil)
+        perform(#selector(checkVisibleWindows(_:)), with: nil, afterDelay: 0.2)
+    }
+
+    @objc func checkVisibleWindows(_ sender: AnyObject?) {
+        reflowIfVisibleWindowsChanged()
     }
 
     @objc func applicationDidLaunch(_ notification: Notification) {
@@ -312,6 +324,14 @@ extension WindowManager {
             remove(window: window)
         }
         applications.removeValue(forKey: pid)
+    }
+
+    /// Reflows every screen when a tracked window went on or off screen without being destroyed, so a window an app hides on close gives up its place.
+    private func reflowIfVisibleWindowsChanged() {
+        windows.regenerateActiveIDCache()
+        if windows.takeVisibilityChanges() {
+            markAllScreensForReflow()
+        }
     }
 
     fileprivate func activate(application: AnyApplication<Application>) {
@@ -964,6 +984,10 @@ extension WindowManager: ApplicationObservationDelegate {
             object: nil
         )
         perform(#selector(applicationActivated(_:)), with: nil, afterDelay: 0.2)
+    }
+
+    func applicationDidChangeFocus(_ application: AnyApplication<Application>) {
+        scheduleVisibleWindowsCheck()
     }
 }
 

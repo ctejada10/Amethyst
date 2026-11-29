@@ -38,26 +38,18 @@ extension WindowManager {
                     }
 
                     let space = CGSpacesInfo<Window>.space(fromScreenDescription: screenDictionary)
-
-                    guard screenManager.space != space else {
-                        continue
-                    }
-
-                    screenManager.updateSpace(to: space)
+                    let number = CGSpacesInfo<Window>.userSpaceNumber(of: space, inScreenDescription: screenDictionary)
+                    screenManager.updateSpace(to: space, number: number)
                 }
             } else {
                 guard let firstDescription = screensInfo.descriptions.first else {
                     log.warning("No screen descriptions available during space update")
                     return
                 }
+                let space = CGSpacesInfo<Window>.space(fromScreenDescription: firstDescription)
+                let number = CGSpacesInfo<Window>.userSpaceNumber(of: space, inScreenDescription: firstDescription)
                 for screenManager in screenManagers {
-                    let space = CGSpacesInfo<Window>.space(fromScreenDescription: firstDescription)
-
-                    guard screenManager.space != space else {
-                        continue
-                    }
-
-                    screenManager.updateSpace(to: space)
+                    screenManager.updateSpace(to: space, number: number)
                 }
             }
         }

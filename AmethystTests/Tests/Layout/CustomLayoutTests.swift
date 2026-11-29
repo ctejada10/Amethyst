@@ -100,6 +100,37 @@ class CustomLayoutTests: QuickSpec {
             }
         }
 
+        describe("a layout that leaves windows out of its result") {
+            func windowSet(of windows: [TestWindow]) -> WindowSet<TestWindow> {
+                return WindowSet<TestWindow>(
+                    windows: windows.map { LayoutWindow<TestWindow>(id: $0.id(), frame: $0.frame(), isFocused: false) },
+                    isWindowWithIDActive: { _ in return true },
+                    isWindowWithIDFloating: { _ in return false },
+                    windowForID: { id in return windows.first { $0.id() == id } }
+                )
+            }
+
+            it("moves no window when the result is empty") {
+                let screen = TestScreen(frame: CGRect(origin: .zero, size: CGSize(width: 2000, height: 1000)))
+                TestScreen.availableScreens = [screen]
+                let windows = [TestWindow(element: nil)!, TestWindow(element: nil)!, TestWindow(element: nil)!]
+                let layout = CustomLayout<TestWindow>(key: "empty", fileURL: Bundle.layoutFile(key: "empty")!)
+
+                expect(layout.frameAssignments(windowSet(of: windows), on: screen)).to(beEmpty())
+            }
+
+            it("moves only the windows the result names") {
+                let screen = TestScreen(frame: CGRect(origin: .zero, size: CGSize(width: 2000, height: 1000)))
+                TestScreen.availableScreens = [screen]
+                let windows = [TestWindow(element: nil)!, TestWindow(element: nil)!, TestWindow(element: nil)!]
+                let layout = CustomLayout<TestWindow>(key: "partial", fileURL: Bundle.layoutFile(key: "partial")!)
+                let frameAssignments = layout.frameAssignments(windowSet(of: windows), on: screen)!
+
+                expect(frameAssignments.map { $0.frameAssignment.window.id }).to(equal([windows[0].id()]))
+                expect(frameAssignments.first?.frameAssignment.frame).to(equal(screen.adjustedFrame()))
+            }
+        }
+
         describe("fullscreen layout") {
             it("defines a name") {
                 let layout = CustomLayout<TestWindow>(key: "fullscreen", fileURL: Bundle.layoutFile(key: "fullscreen")!)

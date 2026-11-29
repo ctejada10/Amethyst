@@ -1,0 +1,179 @@
+name: Release
+
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build the unsigned app
+    runs-on: macos-26
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the tag is on development
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/development; then
+            echo "::error::The tagged commit $GITHUB_SHA is not on development"
+            exit 1
+          fi
+      - name: Select Xcode 26
+        run: |
+          xcode="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)"
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+      - name: Version from the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          # v<upstream version>-ct.<N>: the app's version is the upstream part, its build number N, and AmethystForkTag the whole tag.
+          if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-ct\.([1-9][0-9]*)$ ]]; then
+            echo "::error::Tag $TAG is not a fork version tag such as v0.25.0-ct.1"
+            exit 1
+          fi
+          {
+            echo "VERSION=${BASH_REMATCH[1]}"
+            echo "BUILD_NUMBER=${BASH_REMATCH[2]}"
+            echo "FORK_TAG=$TAG"
+          } >> "$GITHUB_ENV"
+      - name: Dependencies
+        run: |
+          brew bundle
+      - name: Build
+        run: |
+          set -o pipefail && xcodebuild -workspace Amethyst.xcworkspace -scheme Amethyst -configuration Release \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" AMETHYST_FORK_TAG="$FORK_TAG" clean build | xcbeautify
+      - name: Check the version in Info.plist
+        run: |
+          plist="build/Build/Products/Release/Amethyst.app/Contents/Info.plist"
+          check() {
+            actual="$(/usr/libexec/PlistBuddy -c "Print :$1" "$plist")"
+            if [ "$actual" != "$2" ]; then
+              echo "::error::$1 is '$actual', not '$2'"
+              exit 1
+            fi
+            echo "$1 = $actual"
+          }
+          check CFBundleShortVersionString "$VERSION"
+          check CFBundleVersion "$BUILD_NUMBER"
+          check AmethystForkTag "$FORK_TAG"
+      - name: Package the unsigned app
+        run: |
+          # ditto keeps the bundle's symlinks and modes, which the artifact upload would drop.
+          mkdir unsigned
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent build/Build/Products/Release/Amethyst.app unsigned/Amethyst-unsigned.zip
+          cp Amethyst/Amethyst.entitlements unsigned/
+      - name: Upload the unsigned app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-app
+          path: unsigned/
+          if-no-files-found: error
+          retention-days: 1
+
+  sign:
+    name: Sign and publish
+    needs: build
+    runs-on: macos-26
+    # The signing secrets live only in this environment. This job checks out no repo code and installs nothing.
+    environment: release
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download the unsigned app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-app
+          path: ${{ runner.temp }}/unsigned
+      - name: Unpack the unsigned app
+        run: |
+          /usr/bin/ditto -x -k "$RUNNER_TEMP/unsigned/Amethyst-unsigned.zip" "$RUNNER_TEMP/app"
+          echo "APP=$RUNNER_TEMP/app/Amethyst.app" >> "$GITHUB_ENV"
+      - name: Import the signing certificate
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(/usr/bin/uuidgen)"
+          certificate="$RUNNER_TEMP/certificate.p12"
+          printf '%s' "$MACOS_CERT_P12" | /usr/bin/base64 --decode > "$certificate"
+          /usr/bin/security create-keychain -p "$keychain_password" "$keychain"
+          echo "SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          /usr/bin/security set-keychain-settings -lut 300 "$keychain"
+          /usr/bin/security unlock-keychain -p "$keychain_password" "$keychain"
+          /usr/bin/security import "$certificate" -k "$keychain" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
+          rm -f "$certificate"
+          /usr/bin/security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          /usr/bin/security list-keychains -d user -s "$keychain" $(/usr/bin/security list-keychains -d user | tr -d '"')
+          # A self-signed certificate is not trusted, so it is listed without -v, by its SHA-1 hash.
+          identity="$(/usr/bin/security find-identity -p codesigning "$keychain" | awk '$1 ~ /^[0-9]+\)$/ { print $2; exit }')"
+          if [ -z "$identity" ]; then
+            echo "::error::The certificate in MACOS_CERT_P12 has no code-signing identity"
+            exit 1
+          fi
+          echo "SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
+      - name: Sign
+        run: |
+          # Nested code first, deepest first, then the app itself.
+          find "$APP/Contents" -depth \( -name '*.framework' -o -name '*.dylib' -o -name '*.bundle' -o -name '*.xpc' -o -name '*.app' \) -print0 |
+            while IFS= read -r -d '' nested; do
+              /usr/bin/codesign --force --timestamp=none --keychain "$SIGNING_KEYCHAIN" --sign "$SIGNING_IDENTITY" "$nested"
+            done
+          # An explicit requirement, so it names this certificate whether codesign would pick its leaf or root slot.
+          bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")"
+          /usr/bin/codesign --force --timestamp=none --keychain "$SIGNING_KEYCHAIN" --sign "$SIGNING_IDENTITY" \
+            --requirements "=designated => identifier \"$bundle_id\" and certificate leaf = H\"$SIGNING_IDENTITY\"" \
+            --entitlements "$RUNNER_TEMP/unsigned/Amethyst.entitlements" "$APP"
+      - name: Verify the signature
+        run: |
+          /usr/bin/codesign --verify --deep --strict --verbose=2 "$APP"
+          # The linker signs every Mach-O ad hoc, so code the loop above missed still carries that signature.
+          adhoc=0
+          while IFS= read -r -d '' file; do
+            if /usr/bin/file -b "$file" | grep -q 'Mach-O' && /usr/bin/codesign -dv "$file" 2>&1 | grep -q 'Signature=adhoc'; then
+              echo "::error::$file has an ad-hoc signature"
+              adhoc=1
+            fi
+          done < <(find "$APP" -type f -print0)
+          if [ "$adhoc" -ne 0 ]; then
+            exit 1
+          fi
+          # Accessibility keeps its grant across releases only when the requirement names the certificate, not one build's cdhash.
+          requirement="$(/usr/bin/codesign -dr - "$APP" 2>&1)"
+          echo "$requirement"
+          if ! grep -qi "certificate leaf = H\"$SIGNING_IDENTITY\"" <<< "$requirement" || grep -q 'cdhash' <<< "$requirement"; then
+            echo "::error::The designated requirement does not name the signing certificate"
+            exit 1
+          fi
+      - name: Package
+        run: |
+          mkdir "$RUNNER_TEMP/release"
+          cd "$RUNNER_TEMP/release"
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$APP" Amethyst.zip
+          /usr/bin/shasum -a 256 Amethyst.zip > Amethyst.zip.sha256
+          cat Amethyst.zip.sha256
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd "$RUNNER_TEMP/release"
+          gh release create "$TAG" Amethyst.zip Amethyst.zip.sha256 \
+            -R "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes "sha256: $(cut -d ' ' -f 1 Amethyst.zip.sha256)"
+      - name: Remove the signing keychain
+        if: always()
+        run: |
+          if [ -n "${SIGNING_KEYCHAIN:-}" ]; then
+            /usr/bin/security delete-keychain "$SIGNING_KEYCHAIN"
+          fi

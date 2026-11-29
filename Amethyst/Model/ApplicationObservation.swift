@@ -82,6 +82,14 @@ protocol ApplicationObservationDelegate: AnyObject {
          - application: The application that was activated.
      */
     func applicationDidActivate(_ application: AnyApplication<Application>)
+
+    /**
+     Called on every focused-window, main-window and activation notification, before the notification is matched to a window. It still arrives when the notification names the application rather than a window, as when the app closes or orders out its last window and stays frontmost.
+
+     - Parameters:
+         - application: The application the event occurred in.
+     */
+    func applicationDidChangeFocus(_ application: AnyApplication<Application>)
 }
 
 /**
@@ -152,6 +160,16 @@ struct ApplicationObservation<Delegate: ApplicationObservationDelegate> {
                 return kAXMainWindowChangedNotification
             case .elementDestroyed:
                 return kAXUIElementDestroyedNotification
+            }
+        }
+
+        /// Whether the notification can follow a window going on or off screen without being destroyed.
+        var changesFocus: Bool {
+            switch self {
+            case .focusedWindowChanged, .mainWindowChanged, .applicationActivated:
+                return true
+            default:
+                return false
             }
         }
 
@@ -280,6 +298,13 @@ struct ApplicationObservation<Delegate: ApplicationObservationDelegate> {
             }
         default:
             success = application.observe(notification: notification.string) { element in
+                // An app left with no window sends the application element, which is no window, so this runs first.
+                if notification.changesFocus {
+                    DispatchQueue.main.async {
+                        self.delegate?.applicationDidChangeFocus(self.application)
+                    }
+                }
+
                 guard let window = Window(element: element) else {
                     return
                 }

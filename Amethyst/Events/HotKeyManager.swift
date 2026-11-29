@@ -69,15 +69,15 @@ class HotKeyManager<Application: ApplicationType>: NSObject {
     }
 
     func setUpWithWindowManager(_ windowManager: WindowManager<Application>, configuration: UserConfiguration, appDelegate: AppDelegate) {
-        constructCommandWithCommandKey(CommandKey.cycleLayoutForward.rawValue) {
+        constructCommandWithCommandKey(CommandKey.cycleLayoutForward.rawValue, handler: HotKeyManager.onMainQueue {
             let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
             screenManager?.cycleLayoutForward()
-        }
+        })
 
-        constructCommandWithCommandKey(CommandKey.cycleLayoutBackward.rawValue) {
+        constructCommandWithCommandKey(CommandKey.cycleLayoutBackward.rawValue, handler: HotKeyManager.onMainQueue {
             let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
             screenManager?.cycleLayoutBackward()
-        }
+        })
 
         constructCommandWithCommandKey(CommandKey.shrinkMain.rawValue) {
             let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
@@ -283,10 +283,10 @@ class HotKeyManager<Application: ApplicationType>: NSObject {
         }
 
         LayoutType<Application.Window>.availableLayoutStrings().forEach { (layoutKey, _) in
-            self.constructCommandWithCommandKey(UserConfiguration.constructLayoutKeyString(layoutKey)) {
+            self.constructCommandWithCommandKey(UserConfiguration.constructLayoutKeyString(layoutKey), handler: HotKeyManager.onMainQueue {
                 let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
                 screenManager?.selectLayout(layoutKey)
-            }
+            })
         }
     }
 
@@ -365,6 +365,17 @@ class HotKeyManager<Application: ApplicationType>: NSObject {
         stringToKeyCodes["delete"] = [kVK_Delete]
 
         return stringToKeyCodes
+    }
+
+    /**
+     Wraps a layout command so it runs on the main queue, where Space changes run. Finding the focused screen, picking its layout and saving it then happen with no Space change in between, and two commands cannot lose a step.
+
+     Hot keys otherwise fire on a global queue.
+     */
+    static func onMainQueue(_ handler: @escaping HotKeyHandler) -> HotKeyHandler {
+        return {
+            DispatchQueue.main.async(execute: handler)
+        }
     }
 
     private func constructCommandWithCommandKey(_ commandKey: String, handler: @escaping HotKeyHandler) {

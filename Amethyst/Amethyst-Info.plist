@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>AmethystForkTag</key>
+	<string>$(AMETHYST_FORK_TAG)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleExecutable</key>
@@ -30,11 +32,5 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
-	<key>SUCanaryFeedURL</key>
-	<string>https://ianyh.com/amethyst/canary-appcast.xml</string>
-	<key>SUFeedURL</key>
-	<string>https://ianyh.com/amethyst/appcast.xml</string>
-	<key>SUPublicEDKey</key>
-	<string>Wvk1l8PWrEoJOQYDykStt1MTYj0J8k7zcSyu73//05Y=</string>
 </dict>
 </plist>

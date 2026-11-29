@@ -220,6 +220,20 @@ struct CGSpacesInfo<Window: WindowType> {
         return Space(id: id, type: type, uuid: uuid)
     }
 
+    /**
+     The number of `space` on the display that `screenDictionary` describes: its 1-based position among that display's user Spaces, as Mission Control numbers its desktops.
+
+     - Returns:
+     The number, or `nil` for a Space that is not a user Space, such as a full-screen app, or that the display does not list.
+     */
+    static func userSpaceNumber(of space: Space, inScreenDescription screenDictionary: JSON) -> Int? {
+        guard space.type == CGSSpaceTypeUser, let spaces = allSpaces(fromScreenDescription: screenDictionary) else {
+            return nil
+        }
+
+        return spaces.filter { $0.type == CGSSpaceTypeUser }.firstIndex { $0.id == space.id }.map { $0 + 1 }
+    }
+
     static func allSpaces(fromScreenDescription screenDictionary: JSON) -> [Space]? {
         return screenDictionary["Spaces"].array?.map {
             space(fromSpaceDescription: $0)
