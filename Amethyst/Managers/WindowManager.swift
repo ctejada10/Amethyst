@@ -113,9 +113,7 @@ final class WindowManager<Application: ApplicationType>: NSObject, Codable {
         // An app can order its window out with no notification at all, as Beeper does when its window is closed while another app is in front.
         // During a mouse gesture it skips the read, so the change is seen on the first tick after.
         visibleWindowsTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            guard !self.mouseStateKeeper.state.holdsReflow(at: Date(), threshold: self.mouseStateKeeper.dragRaceThresholdSeconds) else { return }
-            self.reflowIfVisibleWindowsChanged()
+            self?.reflowIfVisibleWindowsChangedOutsideGesture()
         }
 
         reevaluateWindows()
@@ -334,6 +332,11 @@ extension WindowManager {
             remove(window: window)
         }
         applications.removeValue(forKey: pid)
+    }
+
+    private func reflowIfVisibleWindowsChangedOutsideGesture() {
+        guard !mouseStateKeeper.state.holdsReflow(at: Date(), threshold: mouseStateKeeper.dragRaceThresholdSeconds) else { return }
+        reflowIfVisibleWindowsChanged()
     }
 
     /// Reflows every screen when a tracked window went on or off screen without being destroyed, so a window an app hides on close gives up its place.
@@ -840,6 +843,15 @@ extension WindowManager: MouseStateKeeperDelegate {
         screenManager.updateCurrentLayout { layout in
             if let panedLayout = layout as? PanedLayout {
                 panedLayout.recommendMainPaneRatio(ratio)
+            }
+        }
+    }
+
+    // A click on a background window's close button orders it out with no notification, and its close animation takes a moment, so check a few times over the next second rather than wait for the timer.
+    func mouseButtonReleased() {
+        for delay in [0.1, 0.25, 0.4, 0.6, 0.8] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                self?.reflowIfVisibleWindowsChangedOutsideGesture()
             }
         }
     }

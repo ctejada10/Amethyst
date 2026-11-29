@@ -4,10 +4,18 @@
 //
 
 @testable import Amethyst
+import AppKit
 import CoreGraphics
 import Foundation
 import Nimble
 import Quick
+
+private final class ReleaseCountingDelegate: MouseStateKeeperDelegate {
+    var releases = 0
+    func recommendMainPaneRatio(_ ratio: CGFloat) {}
+    func swapDraggedWindowWithDropzone(_ draggedWindow: TestWindow) {}
+    func mouseButtonReleased() { releases += 1 }
+}
 
 class WindowVisibilityTests: QuickSpec {
     override func spec() {
@@ -70,6 +78,33 @@ class WindowVisibilityTests: QuickSpec {
             it("reflows once a finished drag has settled") {
                 let state = MouseState<TestWindow>.doneDragging(atTime: now.addingTimeInterval(-1))
                 expect(state.holdsReflow(at: now, threshold: 0.15)).to(beFalse())
+            }
+        }
+
+        describe("a released mouse button") {
+            func event(_ type: NSEvent.EventType) -> NSEvent {
+                return NSEvent.mouseEvent(
+                    with: type, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+                    context: nil, eventNumber: 0, clickCount: 1, pressure: 0
+                )!
+            }
+
+            it("tells the delegate after a click, which may have closed another app's window") {
+                let delegate = ReleaseCountingDelegate()
+                let keeper = MouseStateKeeper(delegate: delegate)
+                keeper.handleMouseEvent(anEvent: event(.leftMouseDown))
+                expect(delegate.releases).to(equal(0))
+                keeper.handleMouseEvent(anEvent: event(.leftMouseUp))
+                expect(delegate.releases).to(equal(1))
+            }
+
+            it("tells the delegate after a drag too") {
+                let delegate = ReleaseCountingDelegate()
+                let keeper = MouseStateKeeper(delegate: delegate)
+                keeper.handleMouseEvent(anEvent: event(.leftMouseDown))
+                keeper.handleMouseEvent(anEvent: event(.leftMouseDragged))
+                keeper.handleMouseEvent(anEvent: event(.leftMouseUp))
+                expect(delegate.releases).to(equal(1))
             }
         }
     }
