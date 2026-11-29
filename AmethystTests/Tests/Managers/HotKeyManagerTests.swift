@@ -20,5 +20,29 @@ class HotKeyManagerTests: QuickSpec {
                 expect(screenCommands.count).to(equal(7))
             }
         }
+
+        describe("layout commands") {
+            it("run on the main queue, where Space changes run, whichever queue the hot key fires on") {
+                let ran = DispatchSemaphore(value: 0)
+                var ranOnMainThread = false
+                let command = HotKeyManager<SIApplication>.onMainQueue {
+                    ranOnMainThread = Thread.isMainThread
+                    ran.signal()
+                }
+
+                DispatchQueue.global(qos: .userInitiated).async(execute: command)
+
+                // Spins this thread's run loop, so the main queue drains whether or not the test runs on the main thread.
+                var finished = false
+                let deadline = Date().addingTimeInterval(5)
+                while !finished && Date() < deadline {
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+                    finished = ran.wait(timeout: .now()) == .success
+                }
+
+                expect(finished).to(beTrue())
+                expect(ranOnMainThread).to(beTrue())
+            }
+        }
     }
 }

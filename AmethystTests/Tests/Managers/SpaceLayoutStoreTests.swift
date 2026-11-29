@@ -19,25 +19,6 @@ private final class QuietDelegate: ScreenManagerDelegate {
     func onReflowCompletion() {}
 }
 
-/// Records, for each write, whether it ran on the main thread.
-private final class ThreadRecordingDefaults: UserDefaults {
-    private let lock = NSLock()
-    private var writes: [Bool] = []
-
-    var writesOnMainThread: [Bool] {
-        lock.lock()
-        defer { lock.unlock() }
-        return writes
-    }
-
-    override func set(_ value: Any?, forKey defaultName: String) {
-        lock.lock()
-        writes.append(Thread.isMainThread)
-        lock.unlock()
-        super.set(value, forKey: defaultName)
-    }
-}
-
 class SpaceLayoutStoreTests: QuickSpec {
     override func spec() {
         var suiteName = ""
@@ -159,23 +140,6 @@ class SpaceLayoutStoreTests: QuickSpec {
 
                 manager.updateSpace(to: userSpace(4), number: 1)
                 expect(manager.currentLayout?.layoutKey).to(equal("wide"))
-            }
-
-            it("picks and saves a layout on the main queue, where Space changes run, whichever queue asked") {
-                let recordingSuite = "SpaceLayoutStoreTests-threads-\(UUID().uuidString)"
-                let recording = ThreadRecordingDefaults(suiteName: recordingSuite)!
-                defer { recording.removePersistentDomain(forName: recordingSuite) }
-                let manager = ScreenManager<QuietDelegate>(screen: screen, delegate: QuietDelegate(), userConfiguration: configuration, spaceLayoutStore: SpaceLayoutStore(defaults: recording))
-                manager.updateSpace(to: userSpace(1), number: 1)
-
-                DispatchQueue.global(qos: .userInitiated).async {
-                    manager.cycleLayoutForward()
-                    manager.cycleLayoutBackward()
-                    manager.selectLayout("tall")
-                }
-
-                expect(recording.writesOnMainThread).toEventually(equal([true, true, true]))
-                expect(manager.currentLayout?.layoutKey).to(equal("tall"))
             }
 
             it("takes the first layout when its display kind has no list") {

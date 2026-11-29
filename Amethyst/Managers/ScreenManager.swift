@@ -387,37 +387,22 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
 
     /// Cycles to the next layout. From the fallback layout, that is the first one.
     func cycleLayoutForward() {
-        onMainQueue {
-            self.setCurrentLayoutIndex(self.fallbackLayout == nil ? (self.currentLayoutIndex + 1) % self.layouts.count : 0)
-        }
+        setCurrentLayoutIndex(fallbackLayout == nil ? (currentLayoutIndex + 1) % layouts.count : 0)
     }
 
     /// Cycles to the previous layout. From the fallback layout, that is the last one.
     func cycleLayoutBackward() {
-        onMainQueue {
-            let index = self.fallbackLayout == nil ? self.currentLayoutIndex : self.layouts.count
-            self.setCurrentLayoutIndex((index == 0 ? self.layouts.count : index) - 1)
-        }
+        let index = fallbackLayout == nil ? currentLayoutIndex : layouts.count
+        setCurrentLayoutIndex((index == 0 ? layouts.count : index) - 1)
     }
 
     /// Selects the layout `layoutString` names. Selecting the layout that is already on keeps it.
     func selectLayout(_ layoutString: String) {
-        onMainQueue {
-            guard let layoutIndex = self.layouts.firstIndex(where: { $0.layoutKey == layoutString }) else {
-                return
-            }
-
-            self.setCurrentLayoutIndex(layoutIndex)
+        guard let layoutIndex = layouts.firstIndex(where: { $0.layoutKey == layoutString }) else {
+            return
         }
-    }
 
-    /// Runs a layout change on the main queue, where Space changes run, so a Space change cannot fall between picking a layout and saving it, and two changes cannot lose a step.
-    private func onMainQueue(_ change: @escaping () -> Void) {
-        if Thread.isMainThread {
-            change()
-        } else {
-            DispatchQueue.main.async(execute: change)
-        }
+        setCurrentLayoutIndex(layoutIndex)
     }
 
     /// Makes the layout at `index` current, saves it as the choice of the current Space's display kind and number, and reflows.
