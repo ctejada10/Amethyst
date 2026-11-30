@@ -853,7 +853,8 @@ extension WindowManager: MouseStateKeeperDelegate {
     func mouseButtonReleased() {
         releaseChecksGeneration += 1
         let generation = releaseChecksGeneration
-        for delay in [0.1, 0.25, 0.4, 0.6, 0.8] {
+        // A closed window leaves the on-screen list only once its fade ends (280 ms for Beeper), and the reflow comes on the first check after that.
+        for delay in stride(from: 0.1, through: 1.0, by: 0.05) {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self, self.releaseChecksGeneration == generation else { return }
                 self.reflowIfVisibleWindowsChangedOutsideGesture()
