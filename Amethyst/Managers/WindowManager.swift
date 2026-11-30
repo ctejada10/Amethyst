@@ -1050,6 +1050,11 @@ extension WindowManager: WindowTransitionTarget {
     func executeTransition(_ transition: WindowTransition<Window>) {
         switch transition {
         case let .switchWindows(window, otherWindow):
+            // A Space's main window keeps the main pane, so a swap with it would only reorder the others.
+            guard !windows.isMainWindow(window), !windows.isMainWindow(otherWindow) else {
+                markAllScreensForReflow()
+                return
+            }
             guard windows.swap(window: window, withWindow: otherWindow) else {
                 return
             }

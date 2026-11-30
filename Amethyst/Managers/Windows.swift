@@ -111,6 +111,16 @@ extension WindowManager {
             }
         }
 
+        /// Whether `window` belongs to the main app of the current Space on its screen.
+        func isMainWindow(_ window: Window) -> Bool {
+            guard let screen = window.screen(),
+                  let spaceNumber = CGSpacesInfo<Window>.currentSpaceAndNumber(forScreen: screen)?.1,
+                  let application = mainApplication(spaceNumber) else {
+                return false
+            }
+            return NSRunningApplication(processIdentifier: window.pid())?.bundleIdentifier?.caseInsensitiveCompare(application) == .orderedSame
+        }
+
         func activeWindowOnCurrentScreen(atIndex: Int) -> Window? {
             guard let focusedWindow = Window.currentlyFocused(),
                   let currentScreen = focusedWindow.screen() else {
