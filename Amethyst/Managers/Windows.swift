@@ -42,8 +42,15 @@ func mainWindowsFirst<Item>(_ windows: [Item], mainApplication: String?, bundleI
     guard let mainApplication else {
         return windows
     }
-    let isMain = { (window: Item) in bundleIdentifier(window)?.caseInsensitiveCompare(mainApplication) == .orderedSame }
-    return windows.filter(isMain) + windows.filter { !isMain($0) }
+    var main: [Item] = [], rest: [Item] = []
+    for window in windows {
+        if bundleIdentifier(window)?.caseInsensitiveCompare(mainApplication) == .orderedSame {
+            main.append(window)
+        } else {
+            rest.append(window)
+        }
+    }
+    return main + rest
 }
 
 extension WindowManager {
@@ -56,8 +63,8 @@ extension WindowManager {
         private var visibilityChanges = WindowVisibilityChanges()
         private var deactivatedPIDs: Set<pid_t> = Set()
         private var floatingMap: [Window.WindowID: Bool] = [:]
-        /// The bundle identifier whose windows take the main pane of a screen's current Space, set by the window manager.
-        var mainApplication: (Screen) -> String? = { _ in nil }
+        /// The bundle identifier whose windows take the main pane of the user Space with a given number, set by the window manager.
+        var mainApplication: (Int) -> String? = { _ in nil }
 
         // MARK: Window Filters
 
@@ -78,10 +85,12 @@ extension WindowManager {
                 return []
             }
 
-            guard let currentSpace = CGSpacesInfo<Window>.currentSpaceForScreen(screen) else {
+            // The Space and its number come from one read, so the main app always matches the windows listed.
+            guard let current = CGSpacesInfo<Window>.currentSpaceAndNumber(forScreen: screen) else {
                 log.warning("Could not find a space for screen: \(screenID)")
                 return []
             }
+            let (currentSpace, spaceNumber) = current
 
             let screenWindows = windows.filter { window in
                 let space = CGWindowsInfo.windowSpace(window)
@@ -97,7 +106,7 @@ extension WindowManager {
                 return windowScreen.screenID() == screen.screenID() && isActive && !isHidden && !isFloating
             }
 
-            return mainWindowsFirst(screenWindows, mainApplication: mainApplication(screen)) { window in
+            return mainWindowsFirst(screenWindows, mainApplication: spaceNumber.flatMap(mainApplication)) { window in
                 NSRunningApplication(processIdentifier: window.pid())?.bundleIdentifier
             }
         }

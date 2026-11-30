@@ -227,6 +227,25 @@ class SpaceLayoutStoreTests: QuickSpec {
                 expect(UserConfiguration(storage: TestConfigurationStorage()).mainApplication(forSpaceNumber: 1)).to(beNil())
             }
 
+            it("stops naming one once the setting is taken out of the config file") {
+                let storage = TestConfigurationStorage()
+                storage.set(["company.example.one"], forKey: .spaceMainWindows)
+                let configuration = UserConfiguration(storage: storage)
+                configuration.configurationYAML = ["layouts": ["tall"]]
+                configuration.loadConfiguration()
+
+                expect(configuration.mainApplication(forSpaceNumber: 1)).to(beNil())
+            }
+
+            it("keeps a lookup that answers differently the second time from listing a window twice") {
+                var calls = 0
+                let ordered = mainWindowsFirst(["x"], mainApplication: "a") { _ -> String? in
+                    calls += 1
+                    return calls == 1 ? "a" : nil
+                }
+                expect(ordered).to(equal(["x"]))
+            }
+
             it("puts the main app's windows first and keeps the order within each group") {
                 let windows = [("x", "b"), ("y", "a"), ("z", "b"), ("w", "A")]
                 let ordered = mainWindowsFirst(windows, mainApplication: "a") { $0.1 }

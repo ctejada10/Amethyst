@@ -298,6 +298,12 @@ class UserConfiguration: NSObject {
             let hasDefaultConfigurationValue = (defaultValue != nil && defaultValue?.error == nil)
             let hasExistingValue = (existingValue != nil)
 
+            // No default and no preferences pane, so a setting taken out of the file stops applying.
+            if key == .spaceMainWindows && !hasLocalConfigurationValue {
+                storage.set(nil, forKey: key)
+                continue
+            }
+
             guard hasLocalConfigurationValue || (hasDefaultConfigurationValue && !hasExistingValue) else {
                 continue
             }

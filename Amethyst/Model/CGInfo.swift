@@ -152,6 +152,20 @@ struct CGSpacesInfo<Window: WindowType> {
     }
 
     static func currentSpaceForScreen(_ screen: Screen) -> Space? {
+        return currentScreenDescription(for: screen).map { space(fromScreenDescription: $0) }
+    }
+
+    /// The current Space of `screen` and its user Space number (see `userSpaceNumber`), both from one read of the display descriptions.
+    static func currentSpaceAndNumber(forScreen screen: Screen) -> (Space, Int?)? {
+        guard let screenDescription = currentScreenDescription(for: screen) else {
+            return nil
+        }
+
+        let currentSpace = space(fromScreenDescription: screenDescription)
+        return (currentSpace, userSpaceNumber(of: currentSpace, inScreenDescription: screenDescription))
+    }
+
+    private static func currentScreenDescription(for screen: Screen) -> JSON? {
         guard let screenDescriptions = Screen.screenDescriptions(), let screenID = screen.screenID() else {
             return nil
         }
@@ -161,18 +175,10 @@ struct CGSpacesInfo<Window: WindowType> {
         }
 
         if Screen.screensHaveSeparateSpaces {
-            for screenDescription in screenDescriptions {
-                guard screenDescription["Display Identifier"].string == screenID else {
-                    continue
-                }
-
-                return space(fromScreenDescription: screenDescription)
-            }
-        } else {
-            return space(fromScreenDescription: screenDescriptions[0])
+            return screenDescriptions.first { $0["Display Identifier"].string == screenID }
         }
 
-        return nil
+        return screenDescriptions[0]
     }
 
     static func currentFocusedSpace() -> Space? {
