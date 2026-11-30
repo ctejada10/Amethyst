@@ -209,5 +209,35 @@ class SpaceLayoutStoreTests: QuickSpec {
                 expect(manager.currentLayout?.layoutKey).to(equal("floating"))
             }
         }
+
+        describe("a Space's main window") {
+            it("names the app of each Space by number, with an empty entry or one past the end naming none") {
+                let storage = TestConfigurationStorage()
+                storage.set(["company.example.one", "", "com.Example.Three"], forKey: .spaceMainWindows)
+                let configuration = UserConfiguration(storage: storage)
+
+                expect(configuration.mainApplication(forSpaceNumber: 1)).to(equal("company.example.one"))
+                expect(configuration.mainApplication(forSpaceNumber: 2)).to(beNil())
+                expect(configuration.mainApplication(forSpaceNumber: 3)).to(equal("com.Example.Three"))
+                expect(configuration.mainApplication(forSpaceNumber: 4)).to(beNil())
+                expect(configuration.mainApplication(forSpaceNumber: 0)).to(beNil())
+            }
+
+            it("names none when the setting is missing") {
+                expect(UserConfiguration(storage: TestConfigurationStorage()).mainApplication(forSpaceNumber: 1)).to(beNil())
+            }
+
+            it("puts the main app's windows first and keeps the order within each group") {
+                let windows = [("x", "b"), ("y", "a"), ("z", "b"), ("w", "A")]
+                let ordered = mainWindowsFirst(windows, mainApplication: "a") { $0.1 }
+                expect(ordered.map { $0.0 }).to(equal(["y", "w", "x", "z"]))
+            }
+
+            it("keeps the order when the Space has no main app or the app's bundle is unknown") {
+                let windows = [("x", "b"), ("y", "a")]
+                expect(mainWindowsFirst(windows, mainApplication: nil) { $0.1 }.map { $0.0 }).to(equal(["x", "y"]))
+                expect(mainWindowsFirst(windows, mainApplication: "a") { _ in nil }.map { $0.0 }).to(equal(["x", "y"]))
+            }
+        }
     }
 }

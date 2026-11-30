@@ -6,6 +6,7 @@
 //  Copyright © 2019 Ian Ynda-Hummel. All rights reserved.
 //
 
+import AppKit
 import Foundation
 import Silica
 
@@ -36,6 +37,15 @@ struct WindowVisibilityChanges {
     }
 }
 
+/// Puts the windows of `mainApplication` first, matching bundle identifiers without case, and keeps the order within each group.
+func mainWindowsFirst<Item>(_ windows: [Item], mainApplication: String?, bundleIdentifier: (Item) -> String?) -> [Item] {
+    guard let mainApplication else {
+        return windows
+    }
+    let isMain = { (window: Item) in bundleIdentifier(window)?.caseInsensitiveCompare(mainApplication) == .orderedSame }
+    return windows.filter(isMain) + windows.filter { !isMain($0) }
+}
+
 extension WindowManager {
     class Windows {
         private(set) var windows: [Window] = []
@@ -46,6 +56,8 @@ extension WindowManager {
         private var visibilityChanges = WindowVisibilityChanges()
         private var deactivatedPIDs: Set<pid_t> = Set()
         private var floatingMap: [Window.WindowID: Bool] = [:]
+        /// The bundle identifier whose windows take the main pane of a screen's current Space, set by the window manager.
+        var mainApplication: (Screen) -> String? = { _ in nil }
 
         // MARK: Window Filters
 
@@ -85,7 +97,9 @@ extension WindowManager {
                 return windowScreen.screenID() == screen.screenID() && isActive && !isHidden && !isFloating
             }
 
-            return screenWindows
+            return mainWindowsFirst(screenWindows, mainApplication: mainApplication(screen)) { window in
+                NSRunningApplication(processIdentifier: window.pid())?.bundleIdentifier
+            }
         }
 
         func activeWindowOnCurrentScreen(atIndex: Int) -> Window? {

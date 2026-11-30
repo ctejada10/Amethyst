@@ -111,6 +111,11 @@ final class WindowManager<Application: ApplicationType>: NSObject, Codable {
 
         installApplicationMonitor()
 
+        windows.mainApplication = { [weak self] screen in
+            guard let self, let number = self.screenManager(for: screen)?.spaceLayoutKey?.spaceNumber else { return nil }
+            return self.userConfiguration.mainApplication(forSpaceNumber: number)
+        }
+
         // An app can order its window out with no notification at all, as Beeper does when its window is closed while another app is in front.
         // During a mouse gesture it skips the read, so the change is seen on the first tick after.
         visibleWindowsTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in

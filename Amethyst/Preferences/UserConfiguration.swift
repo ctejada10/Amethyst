@@ -64,6 +64,7 @@ extension UserDefaults: ConfigurationStorage {
 enum ConfigurationKey: String {
     case layouts = "layouts"
     case spaceLayouts = "space-layouts"
+    case spaceMainWindows = "space-main-windows"
     case commandMod = "mod"
     case commandKey = "key"
     case mod1 = "mod1"
@@ -523,6 +524,15 @@ class UserConfiguration: NSObject {
     /// The `space-layouts` setting: for each display kind (`built-in` or `external`), the default layout keys of Spaces 1, 2 and so on.
     func spaceLayouts() -> [String: [String]] {
         return storage.object(forKey: .spaceLayouts) as? [String: [String]] ?? [:]
+    }
+
+    /// The bundle identifier `space-main-windows` gives Space `number` (from 1), whose windows take the main pane there, or `nil` for none.
+    func mainApplication(forSpaceNumber number: Int) -> String? {
+        let applications = storage.array(forKey: .spaceMainWindows) as? [String] ?? []
+        guard applications.indices.contains(number - 1), !applications[number - 1].isEmpty else {
+            return nil
+        }
+        return applications[number - 1]
     }
 
     func runningApplication(_ runningApplication: BundleIdentifiable, byDefaultFloatsForTitle title: String?) -> Reliable<DefaultFloat> {
