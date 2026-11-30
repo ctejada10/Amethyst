@@ -6,6 +6,7 @@
 //  Copyright © 2019 Ian Ynda-Hummel. All rights reserved.
 //
 
+import AppKit
 import Foundation
 import Silica
 
@@ -36,6 +37,22 @@ struct WindowVisibilityChanges {
     }
 }
 
+/// Puts the windows of `mainApplication` first, matching bundle identifiers without case, and keeps the order within each group.
+func mainWindowsFirst<Item>(_ windows: [Item], mainApplication: String?, bundleIdentifier: (Item) -> String?) -> [Item] {
+    guard let mainApplication else {
+        return windows
+    }
+    var main: [Item] = [], rest: [Item] = []
+    for window in windows {
+        if bundleIdentifier(window)?.caseInsensitiveCompare(mainApplication) == .orderedSame {
+            main.append(window)
+        } else {
+            rest.append(window)
+        }
+    }
+    return main + rest
+}
+
 extension WindowManager {
     class Windows {
         private(set) var windows: [Window] = []
@@ -46,6 +63,8 @@ extension WindowManager {
         private var visibilityChanges = WindowVisibilityChanges()
         private var deactivatedPIDs: Set<pid_t> = Set()
         private var floatingMap: [Window.WindowID: Bool] = [:]
+        /// The bundle identifier whose windows take the main pane of the user Space with a given number, set by the window manager.
+        var mainApplication: (Int) -> String? = { _ in nil }
 
         // MARK: Window Filters
 
@@ -66,10 +85,12 @@ extension WindowManager {
                 return []
             }
 
-            guard let currentSpace = CGSpacesInfo<Window>.currentSpaceForScreen(screen) else {
+            // The Space and its number come from one read, so the main app always matches the windows listed.
+            guard let current = CGSpacesInfo<Window>.currentSpaceAndNumber(forScreen: screen) else {
                 log.warning("Could not find a space for screen: \(screenID)")
                 return []
             }
+            let (currentSpace, spaceNumber) = current
 
             let screenWindows = windows.filter { window in
                 let space = CGWindowsInfo.windowSpace(window)
@@ -85,7 +106,19 @@ extension WindowManager {
                 return windowScreen.screenID() == screen.screenID() && isActive && !isHidden && !isFloating
             }
 
-            return screenWindows
+            return mainWindowsFirst(screenWindows, mainApplication: spaceNumber.flatMap(mainApplication)) { window in
+                NSRunningApplication(processIdentifier: window.pid())?.bundleIdentifier
+            }
+        }
+
+        /// Whether `window` belongs to the main app of the current Space on its screen.
+        func isMainWindow(_ window: Window) -> Bool {
+            guard let screen = window.screen(),
+                  let spaceNumber = CGSpacesInfo<Window>.currentSpaceAndNumber(forScreen: screen)?.1,
+                  let application = mainApplication(spaceNumber) else {
+                return false
+            }
+            return NSRunningApplication(processIdentifier: window.pid())?.bundleIdentifier?.caseInsensitiveCompare(application) == .orderedSame
         }
 
         func activeWindowOnCurrentScreen(atIndex: Int) -> Window? {

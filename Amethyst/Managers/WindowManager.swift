@@ -111,6 +111,10 @@ final class WindowManager<Application: ApplicationType>: NSObject, Codable {
 
         installApplicationMonitor()
 
+        windows.mainApplication = { [userConfiguration = self.userConfiguration] number in
+            userConfiguration.mainApplication(forSpaceNumber: number)
+        }
+
         // An app can order its window out with no notification at all, as Beeper does when its window is closed while another app is in front.
         // During a mouse gesture it skips the read, so the change is seen on the first tick after.
         visibleWindowsTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
@@ -1046,6 +1050,13 @@ extension WindowManager: WindowTransitionTarget {
     func executeTransition(_ transition: WindowTransition<Window>) {
         switch transition {
         case let .switchWindows(window, otherWindow):
+            // A Space's main window keeps the main pane, so swapping it with another app's window would only reorder the others.
+            // Two of its windows can trade places, and a layout that keeps its own tree, such as BSP, places windows by that tree instead.
+            let keepsOwnOrder = window.screen().flatMap { screenManager(for: $0)?.currentLayout } is StatefulLayout<Window>
+            guard keepsOwnOrder || windows.isMainWindow(window) == windows.isMainWindow(otherWindow) else {
+                markAllScreensForReflow()
+                return
+            }
             guard windows.swap(window: window, withWindow: otherWindow) else {
                 return
             }
