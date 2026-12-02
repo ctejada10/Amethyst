@@ -1058,7 +1058,7 @@ extension WindowManager: WindowTransitionTarget {
                let screen,
                let space = CGSpacesInfo<Window>.currentSpaceAndNumber(forScreen: screen)?.0 {
                 let order = windows.activeWindows(onScreen: screen)
-                if order.first == window || order.first == otherWindow {
+                if order.contains(window), order.contains(otherWindow), order.first == window || order.first == otherWindow {
                     // A swap into the main pane, such as swap-main, hands the Space's order to the user from the order shown now.
                     windows.keepOrder(order, forSpace: space.id)
                 }
