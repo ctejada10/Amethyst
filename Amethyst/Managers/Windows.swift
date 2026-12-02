@@ -53,22 +53,14 @@ func mainWindowsFirst<Item>(_ windows: [Item], mainApplication: String?, bundleI
     return main + rest
 }
 
-/// The window a swap moves into the main pane: the one traded with the first window of `order`, or nil when neither is first.
-func windowTakingMainPane<Item: Equatable>(in order: [Item], swapping window: Item, with otherWindow: Item) -> Item? {
-    if order.first == otherWindow {
-        return window
+/// Rewrites the slots that `ordered`'s windows hold in `all` so they read in `ordered`'s order, leaving every other window in place.
+func placing<Item: Equatable>(_ ordered: [Item], into all: [Item]) -> [Item] {
+    let slots = all.indices.filter { ordered.contains(all[$0]) }
+    var result = all
+    for (slot, window) in zip(slots, ordered) {
+        result[slot] = window
     }
-    return order.first == window ? otherWindow : nil
-}
-
-/// Moves the first window that `isChosen` picks to the front and keeps the order of the rest.
-func chosenWindowFirst<Item>(_ windows: [Item], isChosen: (Item) -> Bool) -> [Item] {
-    guard let index = windows.firstIndex(where: isChosen) else {
-        return windows
-    }
-    var ordered = windows
-    ordered.insert(ordered.remove(at: index), at: 0)
-    return ordered
+    return result
 }
 
 extension WindowManager {
@@ -84,20 +76,22 @@ extension WindowManager {
         /// The bundle identifier whose windows take the main pane of the user Space with a given number, set by the window manager.
         var mainApplication: (Int) -> String? = { _ in nil }
         // swap-main runs on a background queue while the main queue lists windows, so both go through this lock.
-        private let chosenMainLock = NSLock()
-        /// The window a swap put in the main pane of a Space, ahead of that Space's main app.
-        private var chosenMainWindows: [CGSSpaceID: Window.WindowID] = [:]
+        private let manualOrderLock = NSLock()
+        /// Spaces where a swap moved another app into the main pane. They keep the order the user set until Amethyst restarts.
+        private var manualOrderSpaces: Set<CGSSpaceID> = []
 
-        func chooseMainWindow(_ window: Window, forSpace space: CGSSpaceID) {
-            chosenMainLock.lock()
-            defer { chosenMainLock.unlock() }
-            chosenMainWindows[space] = window.id()
+        /// Stores `ordered`, a Space's windows as last listed, as their order, and stops putting the main app first on that Space.
+        func keepOrder(_ ordered: [Window], forSpace space: CGSSpaceID) {
+            windows = placing(ordered, into: windows)
+            manualOrderLock.lock()
+            defer { manualOrderLock.unlock() }
+            manualOrderSpaces.insert(space)
         }
 
-        private func chosenMainWindow(forSpace space: CGSSpaceID) -> Window.WindowID? {
-            chosenMainLock.lock()
-            defer { chosenMainLock.unlock() }
-            return chosenMainWindows[space]
+        private func keepsManualOrder(_ space: CGSSpaceID) -> Bool {
+            manualOrderLock.lock()
+            defer { manualOrderLock.unlock() }
+            return manualOrderSpaces.contains(space)
         }
 
         // MARK: Window Filters
@@ -140,20 +134,20 @@ extension WindowManager {
                 return windowScreen.screenID() == screen.screenID() && isActive && !isHidden && !isFloating
             }
 
-            guard let application = spaceNumber.flatMap(mainApplication) else {
+            guard !keepsManualOrder(currentSpace.id) else {
                 return screenWindows
             }
-            let ordered = mainWindowsFirst(screenWindows, mainApplication: application) { window in
+            return mainWindowsFirst(screenWindows, mainApplication: spaceNumber.flatMap(mainApplication)) { window in
                 NSRunningApplication(processIdentifier: window.pid())?.bundleIdentifier
             }
-            let chosen = chosenMainWindow(forSpace: currentSpace.id)
-            return chosenWindowFirst(ordered) { $0.id() == chosen }
         }
 
-        /// Whether `window` belongs to the main app of the current Space on its screen.
+        /// Whether `window` belongs to the main app of the current Space on its screen, while that Space still puts the main app first.
         func isMainWindow(_ window: Window) -> Bool {
             guard let screen = window.screen(),
-                  let spaceNumber = CGSpacesInfo<Window>.currentSpaceAndNumber(forScreen: screen)?.1,
+                  let current = CGSpacesInfo<Window>.currentSpaceAndNumber(forScreen: screen),
+                  !keepsManualOrder(current.0.id),
+                  let spaceNumber = current.1,
                   let application = mainApplication(spaceNumber) else {
                 return false
             }

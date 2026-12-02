@@ -258,18 +258,9 @@ class SpaceLayoutStoreTests: QuickSpec {
                 expect(mainWindowsFirst(windows, mainApplication: "a") { _ in nil }.map { $0.0 }).to(equal(["x", "y"]))
             }
 
-            it("names the window that takes the main pane when a swap moves the first window") {
-                let order = ["main", "b", "c"]
-                expect(windowTakingMainPane(in: order, swapping: "b", with: "main")).to(equal("b"))
-                expect(windowTakingMainPane(in: order, swapping: "main", with: "c")).to(equal("c"))
-                expect(windowTakingMainPane(in: order, swapping: "b", with: "c")).to(beNil())
-                expect(windowTakingMainPane(in: [String](), swapping: "b", with: "c")).to(beNil())
-            }
-
-            it("puts a window chosen for the main pane ahead of the main app's windows") {
-                let ordered = mainWindowsFirst(["y", "w", "x", "z"].map { ($0, $0 == "y" || $0 == "w" ? "a" : "b") }, mainApplication: "a") { $0.1 }
-                expect(chosenWindowFirst(ordered) { $0.0 == "z" }.map { $0.0 }).to(equal(["z", "y", "w", "x"]))
-                expect(chosenWindowFirst(ordered) { _ in false }.map { $0.0 }).to(equal(["y", "w", "x", "z"]))
+            it("stores a Space's order in the slots its windows hold and leaves other windows in place") {
+                expect(placing(["a", "b", "y", "x"], into: ["y", "o", "x", "a", "p", "b"])).to(equal(["a", "o", "b", "y", "p", "x"]))
+                expect(placing([String](), into: ["o"])).to(equal(["o"]))
             }
         }
     }
