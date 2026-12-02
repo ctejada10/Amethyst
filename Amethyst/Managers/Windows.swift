@@ -53,6 +53,24 @@ func mainWindowsFirst<Item>(_ windows: [Item], mainApplication: String?, bundleI
     return main + rest
 }
 
+/// The window a swap moves into the main pane: the one traded with the first window of `order`, or nil when neither is first.
+func windowTakingMainPane<Item: Equatable>(in order: [Item], swapping window: Item, with otherWindow: Item) -> Item? {
+    if order.first == otherWindow {
+        return window
+    }
+    return order.first == window ? otherWindow : nil
+}
+
+/// Moves the first window that `isChosen` picks to the front and keeps the order of the rest.
+func chosenWindowFirst<Item>(_ windows: [Item], isChosen: (Item) -> Bool) -> [Item] {
+    guard let index = windows.firstIndex(where: isChosen) else {
+        return windows
+    }
+    var ordered = windows
+    ordered.insert(ordered.remove(at: index), at: 0)
+    return ordered
+}
+
 extension WindowManager {
     class Windows {
         private(set) var windows: [Window] = []
@@ -65,6 +83,22 @@ extension WindowManager {
         private var floatingMap: [Window.WindowID: Bool] = [:]
         /// The bundle identifier whose windows take the main pane of the user Space with a given number, set by the window manager.
         var mainApplication: (Int) -> String? = { _ in nil }
+        // swap-main runs on a background queue while the main queue lists windows, so both go through this lock.
+        private let chosenMainLock = NSLock()
+        /// The window a swap put in the main pane of a Space, ahead of that Space's main app.
+        private var chosenMainWindows: [CGSSpaceID: Window.WindowID] = [:]
+
+        func chooseMainWindow(_ window: Window, forSpace space: CGSSpaceID) {
+            chosenMainLock.lock()
+            defer { chosenMainLock.unlock() }
+            chosenMainWindows[space] = window.id()
+        }
+
+        private func chosenMainWindow(forSpace space: CGSSpaceID) -> Window.WindowID? {
+            chosenMainLock.lock()
+            defer { chosenMainLock.unlock() }
+            return chosenMainWindows[space]
+        }
 
         // MARK: Window Filters
 
@@ -106,9 +140,14 @@ extension WindowManager {
                 return windowScreen.screenID() == screen.screenID() && isActive && !isHidden && !isFloating
             }
 
-            return mainWindowsFirst(screenWindows, mainApplication: spaceNumber.flatMap(mainApplication)) { window in
+            guard let application = spaceNumber.flatMap(mainApplication) else {
+                return screenWindows
+            }
+            let ordered = mainWindowsFirst(screenWindows, mainApplication: application) { window in
                 NSRunningApplication(processIdentifier: window.pid())?.bundleIdentifier
             }
+            let chosen = chosenMainWindow(forSpace: currentSpace.id)
+            return chosenWindowFirst(ordered) { $0.id() == chosen }
         }
 
         /// Whether `window` belongs to the main app of the current Space on its screen.

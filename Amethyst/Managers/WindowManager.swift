@@ -1050,14 +1050,28 @@ extension WindowManager: WindowTransitionTarget {
     func executeTransition(_ transition: WindowTransition<Window>) {
         switch transition {
         case let .switchWindows(window, otherWindow):
-            // A Space's main window keeps the main pane, so swapping it with another app's window would only reorder the others.
-            // Two of its windows can trade places, and a layout that keeps its own tree, such as BSP, places windows by that tree instead.
-            let keepsOwnOrder = window.screen().flatMap { screenManager(for: $0)?.currentLayout } is StatefulLayout<Window>
-            guard keepsOwnOrder || windows.isMainWindow(window) == windows.isMainWindow(otherWindow) else {
+            // A layout that keeps its own tree, such as BSP, places windows by that tree, so it swaps as it always has.
+            let screen = window.screen()
+            let keepsOwnOrder = screen.flatMap { screenManager(for: $0)?.currentLayout } is StatefulLayout<Window>
+            var newMainPane: (window: Window, space: CGSSpaceID)?
+            if !keepsOwnOrder,
+               let screen,
+               let space = CGSpacesInfo<Window>.currentSpaceAndNumber(forScreen: screen)?.0,
+               let newMainWindow = windowTakingMainPane(in: windows.activeWindows(onScreen: screen), swapping: window, with: otherWindow) {
+                newMainPane = (newMainWindow, space.id)
+            }
+            // Away from the main pane the main app's windows stay first, so swapping one with another app's window would only reorder the others.
+            guard keepsOwnOrder || newMainPane != nil || windows.isMainWindow(window) == windows.isMainWindow(otherWindow) else {
                 markAllScreensForReflow()
                 return
             }
-            guard windows.swap(window: window, withWindow: otherWindow) else {
+            // The swap records the window leaving the main pane, for swap-main to bring back, so it runs before the new choice.
+            let swapped = windows.swap(window: window, withWindow: otherWindow)
+            if let newMainPane {
+                // A swap into the main pane, such as swap-main, picks that window over the Space's main app until another swap moves it out.
+                windows.chooseMainWindow(newMainPane.window, forSpace: newMainPane.space)
+            }
+            guard swapped || newMainPane != nil else {
                 return
             }
 
