@@ -257,6 +257,11 @@ class SpaceLayoutStoreTests: QuickSpec {
                 expect(mainWindowsFirst(windows, mainApplication: nil) { $0.1 }.map { $0.0 }).to(equal(["x", "y"]))
                 expect(mainWindowsFirst(windows, mainApplication: "a") { _ in nil }.map { $0.0 }).to(equal(["x", "y"]))
             }
+
+            it("stores a Space's order in the slots its windows hold and leaves other windows in place") {
+                expect(placing(["a", "b", "y", "x"], into: ["y", "o", "x", "a", "p", "b"])).to(equal(["a", "o", "b", "y", "p", "x"]))
+                expect(placing([String](), into: ["o"])).to(equal(["o"]))
+            }
         }
     }
 }

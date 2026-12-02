@@ -1050,9 +1050,20 @@ extension WindowManager: WindowTransitionTarget {
     func executeTransition(_ transition: WindowTransition<Window>) {
         switch transition {
         case let .switchWindows(window, otherWindow):
-            // A Space's main window keeps the main pane, so swapping it with another app's window would only reorder the others.
-            // Two of its windows can trade places, and a layout that keeps its own tree, such as BSP, places windows by that tree instead.
-            let keepsOwnOrder = window.screen().flatMap { screenManager(for: $0)?.currentLayout } is StatefulLayout<Window>
+            // A layout that keeps its own tree, such as BSP, places windows by that tree, so it swaps as it always has.
+            let screen = window.screen()
+            let keepsOwnOrder = screen.flatMap { screenManager(for: $0)?.currentLayout } is StatefulLayout<Window>
+            if !keepsOwnOrder,
+               windows.isMainWindow(window) != windows.isMainWindow(otherWindow),
+               let screen,
+               let space = CGSpacesInfo<Window>.currentSpaceAndNumber(forScreen: screen)?.0 {
+                let order = windows.activeWindows(onScreen: screen)
+                if order.contains(window), order.contains(otherWindow), order.first == window || order.first == otherWindow {
+                    // A swap into the main pane, such as swap-main, hands the Space's order to the user from the order shown now.
+                    windows.keepOrder(order, forSpace: space.id)
+                }
+            }
+            // Elsewhere the main app's windows stay first, so swapping one with another app's window would only reorder the others.
             guard keepsOwnOrder || windows.isMainWindow(window) == windows.isMainWindow(otherWindow) else {
                 markAllScreensForReflow()
                 return
