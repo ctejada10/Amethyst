@@ -1050,9 +1050,9 @@ extension WindowManager: WindowTransitionTarget {
     func executeTransition(_ transition: WindowTransition<Window>) {
         switch transition {
         case let .switchWindows(window, otherWindow):
-            // A layout that keeps its own tree, such as BSP, places windows by that tree, so it swaps as it always has.
+            // The built-in BSP places windows by its own tree, so it swaps as it always has. Custom layouts place them by list order.
             let screen = window.screen()
-            let keepsOwnOrder = screen.flatMap { screenManager(for: $0)?.currentLayout } is StatefulLayout<Window>
+            let keepsOwnOrder = screen.flatMap { screenManager(for: $0)?.currentLayout } is BinarySpacePartitioningLayout<Window>
             if !keepsOwnOrder,
                windows.isMainWindow(window) != windows.isMainWindow(otherWindow),
                let screen,
