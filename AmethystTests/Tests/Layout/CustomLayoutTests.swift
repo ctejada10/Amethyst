@@ -38,6 +38,13 @@ class CustomLayoutTests: QuickSpec {
             }
         }
 
+        describe("tracking changes") {
+            it("is reported only for a script that defines updateWithChange") {
+                expect(CustomLayout<TestWindow>(key: "subset", fileURL: Bundle.layoutFile(key: "subset")!).updatesWithChanges).to(beTrue())
+                expect(CustomLayout<TestWindow>(key: "static-ratio-tall", fileURL: Bundle.layoutFile(key: "static-ratio-tall")!).updatesWithChanges).to(beFalse())
+            }
+        }
+
         describe("undefined layout") {
             it("defines a name") {
                 let layout = CustomLayout<TestWindow>(key: "undefined", fileURL: Bundle.layoutFile(key: "undefined")!)
