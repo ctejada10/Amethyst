@@ -75,7 +75,7 @@ extension WindowManager {
         private var floatingMap: [Window.WindowID: Bool] = [:]
         /// The bundle identifier whose windows take the main pane of the user Space with a given number, set by the window manager.
         var mainApplication: (Int) -> String? = { _ in nil }
-        // swap-main runs on a background queue while the main queue lists windows, so both go through this lock.
+        // Some hotkeys list windows on a background queue while swaps mark Spaces on the main queue, so both go through this lock.
         private let manualOrderLock = NSLock()
         /// Spaces where a swap moved another app into the main pane. They keep the order the user set until Amethyst restarts.
         private var manualOrderSpaces: Set<CGSSpaceID> = []

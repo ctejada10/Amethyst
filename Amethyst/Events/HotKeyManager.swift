@@ -179,17 +179,17 @@ class HotKeyManager<Application: ApplicationType>: NSObject {
             windowManager.windowTransitionCoordinator.swapFocusedWindowScreenClockwise()
         }
 
-        constructCommandWithCommandKey(CommandKey.swapCCW.rawValue) {
+        constructCommandWithCommandKey(CommandKey.swapCCW.rawValue, handler: HotKeyManager.onMainQueue {
             windowManager.windowTransitionCoordinator.swapFocusedWindowCounterClockwise()
-        }
+        })
 
-        constructCommandWithCommandKey(CommandKey.swapCW.rawValue) {
+        constructCommandWithCommandKey(CommandKey.swapCW.rawValue, handler: HotKeyManager.onMainQueue {
             windowManager.windowTransitionCoordinator.swapFocusedWindowClockwise()
-        }
+        })
 
-        constructCommandWithCommandKey(CommandKey.swapMain.rawValue) {
+        constructCommandWithCommandKey(CommandKey.swapMain.rawValue, handler: HotKeyManager.onMainQueue {
             windowManager.windowTransitionCoordinator.swapFocusedWindowToMain()
-        }
+        })
 
         constructCommandWithCommandKey(CommandKey.displayCurrentLayout.rawValue) {
             DispatchQueue.main.async {
