@@ -100,6 +100,14 @@ class CustomLayout<Window: WindowType>: StatefulLayout<Window>, PanedLayout {
         return self.context?.objectForKeyedSubscript("normalizedLayout")?.call(withArguments: [])
     }()
 
+    /// Whether the script defines updateWithChange, so it may keep its own window order instead of the list's.
+    var updatesWithChanges: Bool {
+        guard let updateWithChange = layout?.objectForKeyedSubscript("updateWithChange") else {
+            return false
+        }
+        return !updateWithChange.isNull && !updateWithChange.isUndefined
+    }
+
     private lazy var state: JSValue? = {
         return self.layout?.objectForKeyedSubscript("initialState")
     }()
