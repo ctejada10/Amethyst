@@ -298,9 +298,18 @@ extension AXWindow: WindowType {
         return UserConfiguration.shared.floatsByDefault(size: frame().size, hasTitleBarButtons: hasTitleBarButtons())
     }
 
+    /// A read that fails for any reason but the button's absence, such as a busy app, counts as a button, so the window tiles rather than floats for good.
     private func hasTitleBarButtons() -> Bool {
         let buttons = [kAXCloseButtonAttribute, kAXMinimizeButtonAttribute, kAXZoomButtonAttribute, kAXFullScreenButtonAttribute]
-        return buttons.contains { forKey($0 as CFString) != nil }
+        return buttons.contains { attribute in
+            var value: CFTypeRef?
+            switch AXUIElementCopyAttributeValue(axElementRef, attribute as CFString, &value) {
+            case .noValue, .attributeUnsupported:
+                return false
+            default:
+                return true
+            }
+        }
     }
 
     func isFocused() -> Bool {

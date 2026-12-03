@@ -305,6 +305,12 @@ class UserConfiguration: NSObject {
                 continue
             }
 
+            // No preferences pane either, so a setting taken out of the file goes back to its default.
+            if key == .floatButtonlessWindows && !hasLocalConfigurationValue {
+                storage.set(defaultValue?.rawValue, forKey: key)
+                continue
+            }
+
             guard hasLocalConfigurationValue || (hasDefaultConfigurationValue && !hasExistingValue) else {
                 continue
             }
@@ -639,13 +645,13 @@ class UserConfiguration: NSObject {
     }
 
     /// Whether a window floats by its own shape, before the floating list is consulted. A window with no title-bar buttons is a pop-up, such as a preview or an extension's panel, however large.
-    func floatsByDefault(size: CGSize, hasTitleBarButtons: Bool) -> Bool {
+    func floatsByDefault(size: CGSize, hasTitleBarButtons: @autoclosure () -> Bool) -> Bool {
         let threshold = smallWindowSize()
         if floatSmallWindows() && size.width < threshold && size.height < threshold {
             return true
         }
 
-        return floatButtonlessWindows() && !hasTitleBarButtons
+        return floatButtonlessWindows() && !hasTitleBarButtons()
     }
 
     func mouseFollowsFocus() -> Bool {

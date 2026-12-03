@@ -600,6 +600,19 @@ class UserConfigurationTests: QuickSpec {
         }
 
         describe("load configuration") {
+            it("turns float-buttonless-windows back off when it leaves the file") {
+                let storage = TestConfigurationStorage()
+                let configuration = UserConfiguration(storage: storage)
+
+                storage.set(true, forKey: .floatButtonlessWindows)
+                configuration.configurationYAML = nil
+                configuration.configurationJSON = JSON([String: Any]())
+                configuration.defaultConfiguration = JSON(["float-buttonless-windows": false])
+                configuration.loadConfiguration()
+
+                expect(configuration.floatButtonlessWindows()).to(beFalse())
+            }
+
             it("default configuration does not override existing configuration") {
                 let storage = TestConfigurationStorage()
                 let configuration = UserConfiguration(storage: storage)
