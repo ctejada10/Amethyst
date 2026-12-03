@@ -285,6 +285,9 @@ float-small-windows: true
 # Pixel threshold for float-small-windows. Windows with both width and height below this value are considered small (in px, default 500).
 small-window-size: 500
 
+# true if windows with no title-bar buttons (close, minimize, zoom or full screen), such as previews and pop-ups, should be floating by default whatever their size (default false)
+float-buttonless-windows: false
+
 # true if the mouse should move position to the center of a window when it becomes focused (default false). Note that this is largely incompatible with focus-follows-mouse.
 mouse-follows-focus: false
 

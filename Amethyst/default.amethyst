@@ -212,6 +212,7 @@
     "floating-is-blacklist": true,
     "float-small-windows": true,
     "small-window-size": 500,
+    "float-buttonless-windows": false,
     "mouse-follows-focus": false,
     "focus-follows-mouse": false,
     "enables-layout-hud": true,

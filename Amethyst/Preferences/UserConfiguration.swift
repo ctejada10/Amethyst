@@ -82,6 +82,7 @@ enum ConfigurationKey: String {
     case ignoreMenuBar = "ignore-menu-bar"
     case floatSmallWindows = "float-small-windows"
     case smallWindowSize = "small-window-size"
+    case floatButtonlessWindows = "float-buttonless-windows"
     case mouseFollowsFocus = "mouse-follows-focus"
     case focusFollowsMouse = "focus-follows-mouse"
     case mouseSwapsWindows = "mouse-swaps-windows"
@@ -301,6 +302,12 @@ class UserConfiguration: NSObject {
             // No default and no preferences pane, so a setting taken out of the file stops applying.
             if key == .spaceMainWindows && !hasLocalConfigurationValue {
                 storage.set(nil, forKey: key)
+                continue
+            }
+
+            // No preferences pane either, so a setting taken out of the file goes back to its default.
+            if key == .floatButtonlessWindows && !hasLocalConfigurationValue {
+                storage.set(defaultValue?.rawValue, forKey: key)
                 continue
             }
 
@@ -631,6 +638,24 @@ class UserConfiguration: NSObject {
     func smallWindowSize() -> CGFloat {
         let size = CGFloat(storage.float(forKey: .smallWindowSize))
         return size > 0 ? size : 500
+    }
+
+    func floatButtonlessWindows() -> Bool {
+        return storage.bool(forKey: .floatButtonlessWindows)
+    }
+
+    /// Whether a window floats by its own shape, before the floating list is consulted, or `nil` when its buttons couldn't be read. A window with no title-bar buttons is a pop-up, such as a preview or an extension's panel, however large.
+    func floatsByDefault(size: CGSize, hasTitleBarButtons: @autoclosure () -> Bool?) -> Bool? {
+        let threshold = smallWindowSize()
+        if floatSmallWindows() && size.width < threshold && size.height < threshold {
+            return true
+        }
+
+        guard floatButtonlessWindows() else {
+            return false
+        }
+
+        return hasTitleBarButtons().map { !$0 }
     }
 
     func mouseFollowsFocus() -> Bool {

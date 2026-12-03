@@ -24,7 +24,7 @@ extension AXWindow {
         \tisOnScreen: \(isOnScreen())
         \tisFocused: \(isFocused())
         \tshouldBeManaged: \(shouldBeManaged())
-        \tshouldFloat: \(shouldFloat())
+        \tshouldFloat: \(shouldFloat().map(String.init) ?? "unknown")
         """
     }
 }
