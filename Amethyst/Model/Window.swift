@@ -295,15 +295,12 @@ extension AXWindow: WindowType {
     }
 
     func shouldFloat() -> Bool {
-        let userConfiguration = UserConfiguration.shared
-        let frame = self.frame()
-        let threshold = userConfiguration.smallWindowSize()
+        return UserConfiguration.shared.floatsByDefault(size: frame().size, hasTitleBarButtons: hasTitleBarButtons())
+    }
 
-        if userConfiguration.floatSmallWindows() && frame.size.width < threshold && frame.size.height < threshold {
-            return true
-        }
-
-        return false
+    private func hasTitleBarButtons() -> Bool {
+        let buttons = [kAXCloseButtonAttribute, kAXMinimizeButtonAttribute, kAXZoomButtonAttribute, kAXFullScreenButtonAttribute]
+        return buttons.contains { forKey($0 as CFString) != nil }
     }
 
     func isFocused() -> Bool {

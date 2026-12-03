@@ -82,6 +82,7 @@ enum ConfigurationKey: String {
     case ignoreMenuBar = "ignore-menu-bar"
     case floatSmallWindows = "float-small-windows"
     case smallWindowSize = "small-window-size"
+    case floatButtonlessWindows = "float-buttonless-windows"
     case mouseFollowsFocus = "mouse-follows-focus"
     case focusFollowsMouse = "focus-follows-mouse"
     case mouseSwapsWindows = "mouse-swaps-windows"
@@ -631,6 +632,20 @@ class UserConfiguration: NSObject {
     func smallWindowSize() -> CGFloat {
         let size = CGFloat(storage.float(forKey: .smallWindowSize))
         return size > 0 ? size : 500
+    }
+
+    func floatButtonlessWindows() -> Bool {
+        return storage.bool(forKey: .floatButtonlessWindows)
+    }
+
+    /// Whether a window floats by its own shape, before the floating list is consulted. A window with no title-bar buttons is a pop-up, such as a preview or an extension's panel, however large.
+    func floatsByDefault(size: CGSize, hasTitleBarButtons: Bool) -> Bool {
+        let threshold = smallWindowSize()
+        if floatSmallWindows() && size.width < threshold && size.height < threshold {
+            return true
+        }
+
+        return floatButtonlessWindows() && !hasTitleBarButtons
     }
 
     func mouseFollowsFocus() -> Bool {

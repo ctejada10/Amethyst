@@ -540,6 +540,48 @@ class UserConfigurationTests: QuickSpec {
             }
         }
 
+        describe("windows floating by default") {
+            let small = CGSize(width: 594, height: 627)
+            let large = CGSize(width: 830, height: 890)
+
+            it("tiles a window with title-bar buttons whatever its size when small windows don't float") {
+                let storage = TestConfigurationStorage()
+                storage.set(false, forKey: .floatSmallWindows)
+                storage.set(true, forKey: .floatButtonlessWindows)
+                let configuration = UserConfiguration(storage: storage)
+
+                expect(configuration.floatsByDefault(size: small, hasTitleBarButtons: true)).to(beFalse())
+                expect(configuration.floatsByDefault(size: large, hasTitleBarButtons: true)).to(beFalse())
+            }
+
+            it("floats a window with no title-bar buttons whatever its size") {
+                let storage = TestConfigurationStorage()
+                storage.set(false, forKey: .floatSmallWindows)
+                storage.set(true, forKey: .floatButtonlessWindows)
+                let configuration = UserConfiguration(storage: storage)
+
+                expect(configuration.floatsByDefault(size: large, hasTitleBarButtons: false)).to(beTrue())
+            }
+
+            it("tiles a window with no title-bar buttons when that rule is off") {
+                let storage = TestConfigurationStorage()
+                storage.set(false, forKey: .floatSmallWindows)
+                let configuration = UserConfiguration(storage: storage)
+
+                expect(configuration.floatsByDefault(size: large, hasTitleBarButtons: false)).to(beFalse())
+            }
+
+            it("still floats a small window when small windows float") {
+                let storage = TestConfigurationStorage()
+                storage.set(true, forKey: .floatSmallWindows)
+                storage.set(Float(700), forKey: .smallWindowSize)
+                let configuration = UserConfiguration(storage: storage)
+
+                expect(configuration.floatsByDefault(size: small, hasTitleBarButtons: true)).to(beTrue())
+                expect(configuration.floatsByDefault(size: large, hasTitleBarButtons: true)).to(beFalse())
+            }
+        }
+
         describe("start with tiling disabled") {
             it("is disabled by default") {
                 let configuration = UserConfiguration(storage: TestConfigurationStorage())
