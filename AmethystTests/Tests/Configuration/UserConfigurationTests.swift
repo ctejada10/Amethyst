@@ -547,6 +547,7 @@ class UserConfigurationTests: QuickSpec {
             it("tiles a window with title-bar buttons whatever its size when small windows don't float") {
                 let storage = TestConfigurationStorage()
                 storage.set(false, forKey: .floatSmallWindows)
+                storage.set(Float(700), forKey: .smallWindowSize)
                 storage.set(true, forKey: .floatButtonlessWindows)
                 let configuration = UserConfiguration(storage: storage)
 
