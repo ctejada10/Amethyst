@@ -644,14 +644,18 @@ class UserConfiguration: NSObject {
         return storage.bool(forKey: .floatButtonlessWindows)
     }
 
-    /// Whether a window floats by its own shape, before the floating list is consulted. A window with no title-bar buttons is a pop-up, such as a preview or an extension's panel, however large.
-    func floatsByDefault(size: CGSize, hasTitleBarButtons: @autoclosure () -> Bool) -> Bool {
+    /// Whether a window floats by its own shape, before the floating list is consulted, or `nil` when its buttons couldn't be read. A window with no title-bar buttons is a pop-up, such as a preview or an extension's panel, however large.
+    func floatsByDefault(size: CGSize, hasTitleBarButtons: @autoclosure () -> Bool?) -> Bool? {
         let threshold = smallWindowSize()
         if floatSmallWindows() && size.width < threshold && size.height < threshold {
             return true
         }
 
-        return floatButtonlessWindows() && !hasTitleBarButtons()
+        guard floatButtonlessWindows() else {
+            return false
+        }
+
+        return hasTitleBarButtons().map { !$0 }
     }
 
     func mouseFollowsFocus() -> Bool {

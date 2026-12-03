@@ -208,7 +208,8 @@ extension SIApplication: ApplicationType {
     }
 
     func defaultFloatForWindow(_ window: Window) -> Reliable<DefaultFloat> {
-        if window.shouldFloat() {
+        let floatsByShape = window.shouldFloat()
+        if floatsByShape == true {
             return .reliable(.floating)
         }
 
@@ -216,7 +217,14 @@ extension SIApplication: ApplicationType {
             return .reliable(.floating)
         }
 
-        return UserConfiguration.shared.runningApplication(runningApplication, byDefaultFloatsForTitle: window.title())
+        let floatsByList = UserConfiguration.shared.runningApplication(runningApplication, byDefaultFloatsForTitle: window.title())
+
+        // A window whose shape couldn't be read may yet turn out to be a pop-up, so tracking tries it again before tiling it.
+        if floatsByShape == nil, case .reliable(.notFloating) = floatsByList {
+            return .unreliable(.notFloating)
+        }
+
+        return floatsByList
     }
 
     private func observe(notification: String, with accessibilityElement: SIAccessibilityElement, handler: @escaping SIAXNotificationHandler) -> AXError {

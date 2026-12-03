@@ -80,8 +80,8 @@ protocol WindowType: Equatable {
     /// Whether or not the window should actually be managed by Amethyst.
     func shouldBeManaged() -> Bool
 
-    /// Whether or not the window should float by default.
-    func shouldFloat() -> Bool
+    /// Whether or not the window should float by default, or `nil` when that can't be told yet.
+    func shouldFloat() -> Bool?
 
     /// Whether or not the window is currently active.
     func isActive() -> Bool
@@ -294,22 +294,26 @@ extension AXWindow: WindowType {
         return true
     }
 
-    func shouldFloat() -> Bool {
+    func shouldFloat() -> Bool? {
         return UserConfiguration.shared.floatsByDefault(size: frame().size, hasTitleBarButtons: hasTitleBarButtons())
     }
 
-    /// A read that fails for any reason but the button's absence, such as a busy app, counts as a button, so the window tiles rather than floats for good.
-    private func hasTitleBarButtons() -> Bool {
+    /// `nil` when a read fails for any reason but the button's absence, such as a busy app, so the window is tried again instead of floating for good.
+    private func hasTitleBarButtons() -> Bool? {
         let buttons = [kAXCloseButtonAttribute, kAXMinimizeButtonAttribute, kAXZoomButtonAttribute, kAXFullScreenButtonAttribute]
-        return buttons.contains { attribute in
+        var unreadable = false
+        for attribute in buttons {
             var value: CFTypeRef?
             switch AXUIElementCopyAttributeValue(axElementRef, attribute as CFString, &value) {
-            case .noValue, .attributeUnsupported:
-                return false
-            default:
+            case .success:
                 return true
+            case .noValue, .attributeUnsupported:
+                continue
+            default:
+                unreadable = true
             }
         }
+        return unreadable ? nil : false
     }
 
     func isFocused() -> Bool {

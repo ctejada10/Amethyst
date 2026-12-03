@@ -563,6 +563,15 @@ class UserConfigurationTests: QuickSpec {
                 expect(configuration.floatsByDefault(size: large, hasTitleBarButtons: false)).to(beTrue())
             }
 
+            it("can't tell a window whose buttons couldn't be read") {
+                let storage = TestConfigurationStorage()
+                storage.set(false, forKey: .floatSmallWindows)
+                storage.set(true, forKey: .floatButtonlessWindows)
+                let configuration = UserConfiguration(storage: storage)
+
+                expect(configuration.floatsByDefault(size: large, hasTitleBarButtons: nil)).to(beNil())
+            }
+
             it("tiles a window with no title-bar buttons when that rule is off") {
                 let storage = TestConfigurationStorage()
                 storage.set(false, forKey: .floatSmallWindows)

@@ -66,7 +66,7 @@ final class TestWindow: WindowType {
         return true
     }
 
-    func shouldFloat() -> Bool {
+    func shouldFloat() -> Bool? {
         return false
     }
 
