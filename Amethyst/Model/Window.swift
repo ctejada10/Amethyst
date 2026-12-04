@@ -298,6 +298,11 @@ extension AXWindow: WindowType {
         return UserConfiguration.shared.floatsByDefault(size: frame().size, hasTitleBarButtons: hasTitleBarButtons())
     }
 
+    /// Beeper's media preview answers a button read with success but no element, so only an element counts as a button.
+    static func isElement(_ value: CFTypeRef?) -> Bool {
+        return value.map { CFGetTypeID($0) == AXUIElementGetTypeID() } ?? false
+    }
+
     /// `nil` when a read fails for any reason but the button's absence, such as a busy app, so the window is tried again instead of floating for good.
     private func hasTitleBarButtons() -> Bool? {
         let buttons = [kAXCloseButtonAttribute, kAXMinimizeButtonAttribute, kAXZoomButtonAttribute, kAXFullScreenButtonAttribute]
@@ -305,9 +310,9 @@ extension AXWindow: WindowType {
         for attribute in buttons {
             var value: CFTypeRef?
             switch AXUIElementCopyAttributeValue(axElementRef, attribute as CFString, &value) {
-            case .success:
+            case .success where AXWindow.isElement(value):
                 return true
-            case .noValue, .attributeUnsupported:
+            case .success, .noValue, .attributeUnsupported:
                 continue
             default:
                 unreadable = true
