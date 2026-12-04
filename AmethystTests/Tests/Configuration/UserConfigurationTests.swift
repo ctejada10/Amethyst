@@ -544,6 +544,12 @@ class UserConfigurationTests: QuickSpec {
             let small = CGSize(width: 594, height: 627)
             let large = CGSize(width: 830, height: 890)
 
+            it("counts a title-bar button only when the app gives back an element") {
+                expect(AXWindow.isElement(AXUIElementCreateSystemWide())).to(beTrue())
+                expect(AXWindow.isElement(kCFNull)).to(beFalse())
+                expect(AXWindow.isElement(nil)).to(beFalse())
+            }
+
             it("tiles a window with title-bar buttons whatever its size when small windows don't float") {
                 let storage = TestConfigurationStorage()
                 storage.set(false, forKey: .floatSmallWindows)
