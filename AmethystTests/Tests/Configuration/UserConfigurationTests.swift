@@ -553,6 +553,19 @@ class UserConfigurationTests: QuickSpec {
                 expect(AXWindow.isShown(nil, among: [other])).to(beFalse())
             }
 
+            it("reads a window's children and grandchildren, and says when a group couldn't be read") {
+                let tree: [String: [String]] = ["window": ["group", "close"], "group": ["zoom"], "close": []]
+                let read = AXWindow.contents(of: "window") { tree[$0] }
+                expect(read?.elements).to(equal(["group", "close", "zoom"]))
+                expect(read?.complete).to(beTrue())
+
+                let busy = AXWindow.contents(of: "window") { $0 == "group" ? nil : tree[$0] }
+                expect(busy?.elements).to(equal(["group", "close"]))
+                expect(busy?.complete).to(beFalse())
+
+                expect(AXWindow.contents(of: "window") { _ in nil }).to(beNil())
+            }
+
             it("tiles a window with title-bar buttons whatever its size when small windows don't float") {
                 let storage = TestConfigurationStorage()
                 storage.set(false, forKey: .floatSmallWindows)
