@@ -544,10 +544,26 @@ class UserConfigurationTests: QuickSpec {
             let small = CGSize(width: 594, height: 627)
             let large = CGSize(width: 830, height: 890)
 
-            it("counts a title-bar button only when the app gives back an element") {
-                expect(AXWindow.isElement(AXUIElementCreateSystemWide())).to(beTrue())
-                expect(AXWindow.isElement(kCFNull)).to(beFalse())
-                expect(AXWindow.isElement(nil)).to(beFalse())
+            it("counts a title-bar button only when it is among the window's contents") {
+                let button = AXUIElementCreateApplication(1)
+                let other = AXUIElementCreateApplication(2)
+                expect(AXWindow.isShown(button, among: [other, button])).to(beTrue())
+                expect(AXWindow.isShown(button, among: [other])).to(beFalse())
+                expect(AXWindow.isShown(kCFNull, among: [other])).to(beFalse())
+                expect(AXWindow.isShown(nil, among: [other])).to(beFalse())
+            }
+
+            it("reads a window's children and grandchildren, and says when a group couldn't be read") {
+                let tree: [String: [String]] = ["window": ["group", "close"], "group": ["zoom"], "close": []]
+                let read = AXWindow.contents(of: "window") { tree[$0] }
+                expect(read?.elements).to(equal(["group", "close", "zoom"]))
+                expect(read?.complete).to(beTrue())
+
+                let busy = AXWindow.contents(of: "window") { $0 == "group" ? nil : tree[$0] }
+                expect(busy?.elements).to(equal(["group", "close"]))
+                expect(busy?.complete).to(beFalse())
+
+                expect(AXWindow.contents(of: "window") { _ in nil }).to(beNil())
             }
 
             it("tiles a window with title-bar buttons whatever its size when small windows don't float") {
