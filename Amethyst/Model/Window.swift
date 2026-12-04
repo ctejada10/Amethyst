@@ -298,19 +298,25 @@ extension AXWindow: WindowType {
         return UserConfiguration.shared.floatsByDefault(size: frame().size, hasTitleBarButtons: hasTitleBarButtons())
     }
 
-    /// Beeper's media preview answers a button read with success but no element, so only an element counts as a button.
-    static func isElement(_ value: CFTypeRef?) -> Bool {
-        return value.map { CFGetTypeID($0) == AXUIElementGetTypeID() } ?? false
+    /// A title-bar button counts only when it is among the window's contents: Beeper's media preview keeps its buttons but hides them, so they drop out of its children.
+    static func isShown(_ value: CFTypeRef?, among contents: [AXUIElement]) -> Bool {
+        guard let value = value, CFGetTypeID(value) == AXUIElementGetTypeID() else {
+            return false
+        }
+        return contents.contains { CFEqual($0, value) }
     }
 
     /// `nil` when a read fails for any reason but the button's absence, such as a busy app, so the window is tried again instead of floating for good.
     private func hasTitleBarButtons() -> Bool? {
+        guard let contents = contents() else {
+            return nil
+        }
         let buttons = [kAXCloseButtonAttribute, kAXMinimizeButtonAttribute, kAXZoomButtonAttribute, kAXFullScreenButtonAttribute]
         var unreadable = false
         for attribute in buttons {
             var value: CFTypeRef?
             switch AXUIElementCopyAttributeValue(axElementRef, attribute as CFString, &value) {
-            case .success where AXWindow.isElement(value):
+            case .success where AXWindow.isShown(value, among: contents):
                 return true
             case .success, .noValue, .attributeUnsupported:
                 continue
@@ -319,6 +325,22 @@ extension AXWindow: WindowType {
             }
         }
         return unreadable ? nil : false
+    }
+
+    /// The window's children and grandchildren, since an app may put its buttons one group down; `nil` when the window can't be read.
+    private func contents() -> [AXUIElement]? {
+        func children(of element: AXUIElement) -> [AXUIElement]? {
+            var value: CFTypeRef?
+            switch AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &value) {
+            case .success: return value as? [AXUIElement] ?? []
+            case .noValue, .attributeUnsupported: return []
+            default: return nil
+            }
+        }
+        guard let top = children(of: axElementRef) else {
+            return nil
+        }
+        return top + top.flatMap { children(of: $0) ?? [] }
     }
 
     func isFocused() -> Bool {
