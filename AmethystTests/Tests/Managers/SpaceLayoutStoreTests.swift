@@ -69,11 +69,24 @@ class SpaceLayoutStoreTests: QuickSpec {
                 expect(defaults.dictionary(forKey: SpaceLayoutStore.defaultsKey) as? [String: String]).to(equal(["external:4": "tall"]))
             }
 
+            it("keeps a main pane ratio per display, Space number and layout, in the defaults it was given") {
+                store.saveMainPaneRatio(0.7, of: "tall", displayID: "left", spaceNumber: 2)
+                store.saveMainPaneRatio(0.3, of: "tall", displayID: "right", spaceNumber: 2)
+
+                let reopened = SpaceLayoutStore(defaults: defaults)
+                expect(reopened.mainPaneRatio(of: "tall", displayID: "left", spaceNumber: 2)).to(equal(0.7))
+                expect(reopened.mainPaneRatio(of: "tall", displayID: "right", spaceNumber: 2)).to(equal(0.3))
+                expect(reopened.mainPaneRatio(of: "wide", displayID: "left", spaceNumber: 2)).to(beNil())
+                expect(reopened.mainPaneRatio(of: "tall", displayID: "left", spaceNumber: 1)).to(beNil())
+            }
+
             it("forgets every choice on reset") {
                 store.save("tall", for: SpaceLayoutKey(displayKind: .builtIn, spaceNumber: 2))
+                store.saveMainPaneRatio(0.7, of: "tall", displayID: "left", spaceNumber: 2)
                 store.reset()
 
                 expect(store.layoutKey(for: SpaceLayoutKey(displayKind: .builtIn, spaceNumber: 2), configuredDefaults: configured)).to(equal("bsp"))
+                expect(store.mainPaneRatio(of: "tall", displayID: "left", spaceNumber: 2)).to(beNil())
             }
         }
 
@@ -160,6 +173,61 @@ class SpaceLayoutStoreTests: QuickSpec {
                 let other = screenManager()
                 other.updateSpace(to: userSpace(9), number: 2)
                 expect(other.currentLayout?.layoutKey).to(equal("tall"))
+            }
+
+            func ratio(_ manager: ScreenManager<QuietDelegate>, of layoutKey: String) -> CGFloat? {
+                manager.selectLayout(layoutKey)
+                return (manager.currentLayout as? PanedLayout)?.mainPaneRatio
+            }
+
+            it("saves a main pane ratio set by hand at once, and the same layout on a recreated Space with the same display and number takes it") {
+                let manager = screenManager()
+                manager.updateSpace(to: userSpace(1), number: 2)
+                manager.selectLayout("tall")
+                manager.updateCurrentLayout { ($0 as? PanedLayout)?.recommendMainPaneRatio(0.7) }
+
+                let other = screenManager()
+                other.updateSpace(to: userSpace(9), number: 2)
+                expect(ratio(other, of: "tall")).to(equal(0.7))
+                expect(ratio(other, of: "wide")).to(equal(0.5))
+
+                other.updateSpace(to: userSpace(10), number: 1)
+                expect(ratio(other, of: "tall")).to(equal(0.5))
+            }
+
+            it("keeps the ratios of two displays of the same kind apart") {
+                let manager = screenManager()
+                manager.updateSpace(to: userSpace(1), number: 2)
+                manager.selectLayout("tall")
+                manager.updateCurrentLayout { ($0 as? PanedLayout)?.recommendMainPaneRatio(0.7) }
+
+                screen = TestScreen(frame: CGRect(origin: .zero, size: CGSize(width: 2000, height: 1000)), isBuiltin: true)
+                let other = screenManager()
+                other.updateSpace(to: userSpace(2), number: 2)
+                expect(ratio(other, of: "tall")).to(equal(0.5))
+            }
+
+            it("gives a Space moved to a number with no saved ratio the layout's initial ratio") {
+                let manager = screenManager()
+                let space = userSpace(1)
+                manager.updateSpace(to: space, number: 2)
+                manager.selectLayout("tall")
+                manager.updateCurrentLayout { ($0 as? PanedLayout)?.recommendMainPaneRatio(0.7) }
+
+                manager.updateSpace(to: space, number: 1)
+                expect(ratio(manager, of: "tall")).to(equal(0.5))
+
+                manager.updateSpace(to: space, number: 2)
+                expect(ratio(manager, of: "tall")).to(equal(0.7))
+            }
+
+            it("neither saves nor restores a ratio on a Space that is not a user Space") {
+                let manager = screenManager()
+                manager.updateSpace(to: Space(id: 5, type: CGSSpaceType(rawValue: 4), uuid: "full-screen"), number: nil)
+                manager.selectLayout("tall")
+                manager.updateCurrentLayout { ($0 as? PanedLayout)?.recommendMainPaneRatio(0.7) }
+
+                expect(defaults.dictionary(forKey: SpaceLayoutStore.ratiosDefaultsKey)).to(beNil())
             }
 
             it("saves a layout reached by cycling") {
