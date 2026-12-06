@@ -173,7 +173,7 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
     }
 
     /**
-     Moves the screen manager to `space` and gives it the layout of its display kind and number.
+     Moves the screen manager to `space` and gives it the layout of its display kind and number, and the main pane ratios saved for its display and number.
 
      - Parameters:
         - space: The Space now current on the screen.
@@ -205,6 +205,20 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
                 currentLayoutIndex = 0
             }
             return
+        }
+
+        if let ratioSpace {
+            for layout in layouts {
+                guard let panedLayout = Self.ratioLayout(layout) else {
+                    continue
+                }
+                // A Space moved to a slot with no saved ratio goes back to the layout's initial ratio rather than keep its old slot's.
+                let ratio = spaceLayoutStore.mainPaneRatio(of: layout.layoutKey, displayID: ratioSpace.displayID, spaceNumber: ratioSpace.spaceNumber)
+                    ?? (LayoutType<Window>.layoutForKey(layout.layoutKey) as? PanedLayout)?.mainPaneRatio
+                if let ratio {
+                    panedLayout.recommendMainPaneRatio(ratio)
+                }
+            }
         }
 
         fallbackLayout = nil
@@ -381,8 +395,26 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
         guard let layout = currentLayout else {
             return
         }
+        let panedLayout = Self.ratioLayout(layout)
+        let oldRatio = panedLayout?.mainPaneRatio
         updater(layout)
+        if let ratioSpace, let panedLayout, panedLayout.mainPaneRatio != oldRatio {
+            spaceLayoutStore.saveMainPaneRatio(panedLayout.mainPaneRatio, of: layout.layoutKey, displayID: ratioSpace.displayID, spaceNumber: ratioSpace.spaceNumber)
+        }
         setNeedsReflow()
+    }
+
+    /// Where the current Space's main pane ratios are saved: its display and its number there. `nil` while the Space is not a user Space.
+    private var ratioSpace: (displayID: String, spaceNumber: Int)? {
+        guard let spaceLayoutKey, let displayID = screen?.screenID() else {
+            return nil
+        }
+        return (displayID, spaceLayoutKey.spaceNumber)
+    }
+
+    /// `layout` as a layout whose main pane ratio is saved per Space. A custom layout keeps its ratio in its own script state, and its `mainPaneRatio` is always 1, so it is left out.
+    private static func ratioLayout(_ layout: Layout<Window>) -> PanedLayout? {
+        return layout is CustomLayout<Window> ? nil : layout as? PanedLayout
     }
 
     /// Cycles to the next layout. From the fallback layout, that is the first one.
