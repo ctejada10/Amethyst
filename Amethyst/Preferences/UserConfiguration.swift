@@ -300,7 +300,7 @@ class UserConfiguration: NSObject {
             let hasExistingValue = (existingValue != nil)
 
             // No default and no preferences pane, so a setting taken out of the file stops applying.
-            if key == .spaceMainWindows && !hasLocalConfigurationValue {
+            if (key == .spaceMainWindows || key == .spaceLayouts) && !hasLocalConfigurationValue {
                 storage.set(nil, forKey: key)
                 continue
             }

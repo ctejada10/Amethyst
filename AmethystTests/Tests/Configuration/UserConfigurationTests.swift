@@ -645,6 +645,31 @@ class UserConfigurationTests: QuickSpec {
                 expect(configuration.floatButtonlessWindows()).to(beFalse())
             }
 
+            it("stops applying space-layouts when it leaves the file") {
+                let storage = TestConfigurationStorage()
+                let configuration = UserConfiguration(storage: storage)
+
+                storage.set(["built-in": ["wide"]], forKey: .spaceLayouts)
+                configuration.configurationYAML = nil
+                configuration.configurationJSON = JSON([String: Any]())
+                configuration.defaultConfiguration = JSON([String: Any]())
+                configuration.loadConfiguration()
+
+                expect(configuration.spaceLayouts()).to(beEmpty())
+            }
+
+            it("keeps space-layouts while it is in the file") {
+                let storage = TestConfigurationStorage()
+                let configuration = UserConfiguration(storage: storage)
+
+                configuration.configurationYAML = nil
+                configuration.configurationJSON = JSON(["space-layouts": ["built-in": ["wide"]]])
+                configuration.defaultConfiguration = JSON([String: Any]())
+                configuration.loadConfiguration()
+
+                expect(configuration.spaceLayouts()).to(equal(["built-in": ["wide"]]))
+            }
+
             it("default configuration does not override existing configuration") {
                 let storage = TestConfigurationStorage()
                 let configuration = UserConfiguration(storage: storage)
