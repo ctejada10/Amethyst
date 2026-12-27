@@ -100,12 +100,16 @@ class CustomLayout<Window: WindowType>: StatefulLayout<Window>, PanedLayout {
         return self.context?.objectForKeyedSubscript("normalizedLayout")?.call(withArguments: [])
     }()
 
+    private var updateWithChangeFunction: JSValue? {
+        guard let updateWithChange = layout?.objectForKeyedSubscript("updateWithChange"), !updateWithChange.isNull && !updateWithChange.isUndefined else {
+            return nil
+        }
+        return updateWithChange
+    }
+
     /// Whether the script defines updateWithChange, so it may keep its own window order instead of the list's.
     var updatesWithChanges: Bool {
-        guard let updateWithChange = layout?.objectForKeyedSubscript("updateWithChange") else {
-            return false
-        }
-        return !updateWithChange.isNull && !updateWithChange.isUndefined
+        return updateWithChangeFunction != nil
     }
 
     private lazy var state: JSValue? = {
@@ -253,7 +257,7 @@ class CustomLayout<Window: WindowType>: StatefulLayout<Window>, PanedLayout {
     }
 
     override func updateWithChange(_ windowChange: Change<Window>) {
-        guard let updateWithChange = layout?.objectForKeyedSubscript("updateWithChange"), !updateWithChange.isNull && !updateWithChange.isUndefined else {
+        guard let updateWithChange = updateWithChangeFunction else {
             return
         }
 

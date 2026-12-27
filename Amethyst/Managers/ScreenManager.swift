@@ -489,17 +489,14 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
 
     /// Shows the current layout's tile at the bottom of this screen, whatever enables-layout-hud says, since only display-current-layout asks for it.
     func displayLayoutHUD() {
-        guard space?.type == CGSSpaceTypeUser, let content = layoutHUDContent(), let screenID = screen?.screenID() else {
+        guard space?.type == CGSSpaceTypeUser,
+              let content = layoutHUDContent(),
+              let screenID = screen?.screenID(),
+              let nsScreen = AMScreen.availableScreen(withID: screenID)?.screen else {
             return
         }
 
-        DispatchQueue.main.async {
-            // The display can go away before the main queue gets here; then there is no tile to show.
-            guard let nsScreen = AMScreen.availableScreen(withID: screenID)?.screen else {
-                return
-            }
-            self.layoutHUD.show(content, on: nsScreen)
-        }
+        layoutHUD.show(content, on: nsScreen)
     }
 
     /// Shows whether tiling is enabled or disabled, following the enables-layout-hud preference. The HUD window is

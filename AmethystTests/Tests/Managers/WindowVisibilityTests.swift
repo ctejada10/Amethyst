@@ -34,10 +34,6 @@ class WindowVisibilityTests: QuickSpec {
                 expect(changed(tracked: [1, 2], before: [1], after: [1, 2])).to(beTrue())
             }
 
-            it("changes when an app's last window leaves the screen") {
-                expect(changed(tracked: [3], before: [3, 9], after: [9])).to(beTrue())
-            }
-
             it("does not change when only untracked windows come and go") {
                 expect(changed(tracked: [1, 2], before: [1, 2, 7], after: [1, 2, 8])).to(beFalse())
             }

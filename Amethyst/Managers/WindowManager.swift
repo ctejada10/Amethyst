@@ -1050,7 +1050,7 @@ extension WindowManager: WindowTransitionTarget {
     func executeTransition(_ transition: WindowTransition<Window>) {
         switch transition {
         case let .switchWindows(window, otherWindow):
-            // The built-in BSP and a script that tracks changes itself place windows by their own state, so they swap as they always have.
+            // The built-in BSP and a script that tracks changes itself place windows by their own state, so list order and the main app do not restrict their swaps.
             // Other custom layouts place windows by list order.
             let screen = window.screen()
             let layout = screen.flatMap { screenManager(for: $0)?.currentLayout }
