@@ -502,7 +502,7 @@ final class ScreenManager<Delegate: ScreenManagerDelegate>: NSObject, Codable {
         }
     }
 
-    /// Shows whether tiling is enabled or disabled, following the same preference as the layout HUD. The HUD window is
+    /// Shows whether tiling is enabled or disabled, following the enables-layout-hud preference. The HUD window is
     /// created and shown on the main thread, whichever thread toggled tiling.
     func displayTilingStateHUD() {
         guard userConfiguration.enablesLayoutHUD() else {

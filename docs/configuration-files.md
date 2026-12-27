@@ -27,11 +27,11 @@ Amethyst will pick up a config file located at `~/.amethyst.yml` or `~/.config/a
 | `focus-follows-mouse` | `true` if the windows underneath the mouse should become focused as the mouse moves (default `false`). Note that this is largely incompatible with `mouse-follows-focus` |
 | `mouse-swaps-windows` | `true` if dragging and dropping windows on to each other should swap their positions (default `false`). |
 | `mouse-resizes-windows` | `true` if changing the frame of a window with the mouse should update the layout to accommodate the change (default `false`). Note that not all layouts will be able to respond to the change. |
-| `enables-layout-hud` | `true` to display the name of the layout when a new layout is selected (default `true`). |
-| `enables-layout-hud-on-space-change` | `true` to display the name of the layout when moving to a new space (default `true`). |
+| `enables-layout-hud` | `true` to display a notification when tiling is turned on or off (default `true`). The layout tile shown by `display-current-layout` ignores it. |
+| `enables-layout-hud-on-space-change` | No longer used: changing layout or Space shows no notification. |
 | `enables-window-count-hud` | `true` to display notifications when window max count changes (default `false`). |
 | `enables-new-windows-to-main-hud` | `true` to display notifications when new windows to main setting changes (default `false`). |
-| `use-canary-build` | `true` to get updates to beta versions of the software (default `false`). |
+| `use-canary-build` | No longer used: this build has no update check. |
 | `new-windows-to-main` | `true` to insert new windows into the first position and `false` to insert new windows into the last position (default `false`). |
 | `follow-space-thrown-windows` | `true` to automatically move to a space when throwing a window to it (default `true`). | 
 | `window-resize-step` | The integer percentage of the screen dimension to increment and decrement main pane ratios by (default `5`). |
@@ -40,7 +40,7 @@ Amethyst will pick up a config file located at `~/.amethyst.yml` or `~/.config/a
 | `screen-padding-top` | Padding to apply between windows and the top edge of the screen (in px, default `0`). |
 | `screen-padding-bottom` | Padding to apply between windows and the bottom edge of the screen (in px, default `0`).
 | `restore-layouts-on-launch` | `true` to maintain layout state across application executions (default `true`). |
-| `debug-layout-info` | `true` to display some optional debug information in the layout HUD (default `false`). |
+| `debug-layout-info` | No longer used: the layout HUD shows no debug information. |
 | `disable-padding-on-builtin-display` |  `true` to disable screen padding on in-built display (default `false`). |
 | `hide-menu-bar-icon` | `true` to hide the menu bar icon (default `false`). |
 

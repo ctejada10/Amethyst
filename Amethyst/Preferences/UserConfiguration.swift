@@ -682,24 +682,12 @@ class UserConfiguration: NSObject {
         return storage.bool(forKey: .layoutHUD)
     }
 
-    func enablesLayoutHUDOnSpaceChange() -> Bool {
-        return storage.bool(forKey: .layoutHUDOnSpaceChange)
-    }
-
-    func showsLayoutDebugInfo() -> Bool {
-        return storage.bool(forKey: .debugLayoutInfo)
-    }
-
     func enablesWindowCountHUD() -> Bool {
         return storage.bool(forKey: .windowCountHUD)
     }
 
     func enablesNewWindowsToMainHUD() -> Bool {
         return storage.bool(forKey: .newWindowsToMainHUD)
-    }
-
-    func useCanaryBuild() -> Bool {
-        return storage.bool(forKey: .useCanaryBuild)
     }
 
     func windowMarginSize() -> CGFloat {
