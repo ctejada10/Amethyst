@@ -79,77 +79,77 @@ class HotKeyManager<Application: ApplicationType>: NSObject {
             screenManager?.cycleLayoutBackward()
         })
 
-        constructCommandWithCommandKey(CommandKey.shrinkMain.rawValue) {
+        constructCommandWithCommandKey(CommandKey.shrinkMain.rawValue, handler: HotKeyManager.onMainQueue {
             let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
             screenManager?.updateCurrentLayout { layout in
                 if let panedLayout = layout as? PanedLayout {
                     panedLayout.shrinkMainPane()
                 }
             }
-        }
+        })
 
-        constructCommandWithCommandKey(CommandKey.expandMain.rawValue) {
+        constructCommandWithCommandKey(CommandKey.expandMain.rawValue, handler: HotKeyManager.onMainQueue {
             let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
             screenManager?.updateCurrentLayout { layout in
                 if let panedLayout = layout as? PanedLayout {
                     panedLayout.expandMainPane()
                 }
             }
-        }
+        })
 
-        constructCommandWithCommandKey(CommandKey.increaseMain.rawValue) {
+        constructCommandWithCommandKey(CommandKey.increaseMain.rawValue, handler: HotKeyManager.onMainQueue {
             let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
             screenManager?.updateCurrentLayout { layout in
                 if let panedLayout = layout as? PanedLayout {
                     panedLayout.increaseMainPaneCount()
                 }
             }
-        }
+        })
 
-        constructCommandWithCommandKey(CommandKey.decreaseMain.rawValue) {
+        constructCommandWithCommandKey(CommandKey.decreaseMain.rawValue, handler: HotKeyManager.onMainQueue {
             let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
             screenManager?.updateCurrentLayout { layout in
                 if let panedLayout = layout as? PanedLayout {
                     panedLayout.decreaseMainPaneCount()
                 }
             }
-        }
+        })
 
-        constructCommandWithCommandKey(CommandKey.command1.rawValue) {
+        constructCommandWithCommandKey(CommandKey.command1.rawValue, handler: HotKeyManager.onMainQueue {
             let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
             screenManager?.updateCurrentLayout { layout in
                 if let customLayout = layout as? CustomLayout {
                     customLayout.command1()
                 }
             }
-        }
+        })
 
-        constructCommandWithCommandKey(CommandKey.command2.rawValue) {
+        constructCommandWithCommandKey(CommandKey.command2.rawValue, handler: HotKeyManager.onMainQueue {
             let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
             screenManager?.updateCurrentLayout { layout in
                 if let customLayout = layout as? CustomLayout {
                     customLayout.command2()
                 }
             }
-        }
+        })
 
-        constructCommandWithCommandKey(CommandKey.command3.rawValue) {
+        constructCommandWithCommandKey(CommandKey.command3.rawValue, handler: HotKeyManager.onMainQueue {
             let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
             screenManager?.updateCurrentLayout { layout in
                 if let customLayout = layout as? CustomLayout {
                     customLayout.command3()
                 }
             }
-        }
+        })
 
-        constructCommandWithCommandKey(CommandKey.command4.rawValue) {
+        constructCommandWithCommandKey(CommandKey.command4.rawValue, handler: HotKeyManager.onMainQueue {
             let screenManager: ScreenManager<WindowManager<Application>>? = windowManager.focusedScreenManager()
             screenManager?.updateCurrentLayout { layout in
                 if let customLayout = layout as? CustomLayout {
                     customLayout.command4()
                 }
             }
-        }
+        })
 
         constructCommandWithCommandKey(CommandKey.focusCCW.rawValue) {
             windowManager.focusTransitionCoordinator.moveFocusCounterClockwise()

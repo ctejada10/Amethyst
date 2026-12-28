@@ -300,13 +300,13 @@ mouse-swaps-windows: false
 # true if changing the frame of a window with the mouse should update the layout to accommodate the change (default false). Note that not all layouts will be able to respond to the change.
 mouse-resizes-windows: false
 
-# true to display the name of the layout when a new layout is selected (default true).
+# true to display a notification when tiling is turned on or off (default true). The layout tile shown by display-current-layout ignores it.
 enables-layout-hud: true
 
-# true to display the name of the layout when moving to a new space (default true).
+# No longer used: changing layout or Space shows no notification.
 enables-layout-hud-on-space-change: true
 
-# true to get updates to beta versions of the software (default false).
+# No longer used: this build has no update check.
 use-canary-build: false
 
 # true to insert new windows into the first position and false to insert new windows into the last position (default false).
@@ -336,5 +336,5 @@ restore-layouts-on-launch: true
 # true to start Amethyst with tiling disabled (default false).
 start-with-tiling-disabled: false
 
-# true to display some optional debug information in the layout HUD (default false).
+# No longer used: the layout HUD shows no debug information.
 debug-layout-info: false

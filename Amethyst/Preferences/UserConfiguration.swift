@@ -300,7 +300,7 @@ class UserConfiguration: NSObject {
             let hasExistingValue = (existingValue != nil)
 
             // No default and no preferences pane, so a setting taken out of the file stops applying.
-            if key == .spaceMainWindows && !hasLocalConfigurationValue {
+            if (key == .spaceMainWindows || key == .spaceLayouts) && !hasLocalConfigurationValue {
                 storage.set(nil, forKey: key)
                 continue
             }
@@ -682,24 +682,12 @@ class UserConfiguration: NSObject {
         return storage.bool(forKey: .layoutHUD)
     }
 
-    func enablesLayoutHUDOnSpaceChange() -> Bool {
-        return storage.bool(forKey: .layoutHUDOnSpaceChange)
-    }
-
-    func showsLayoutDebugInfo() -> Bool {
-        return storage.bool(forKey: .debugLayoutInfo)
-    }
-
     func enablesWindowCountHUD() -> Bool {
         return storage.bool(forKey: .windowCountHUD)
     }
 
     func enablesNewWindowsToMainHUD() -> Bool {
         return storage.bool(forKey: .newWindowsToMainHUD)
-    }
-
-    func useCanaryBuild() -> Bool {
-        return storage.bool(forKey: .useCanaryBuild)
     }
 
     func windowMarginSize() -> CGFloat {
